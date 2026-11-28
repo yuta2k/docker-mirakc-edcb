@@ -1,5 +1,5 @@
 #!/bin/sh
-# Entrypoint of the EDCB container (docs/v2/design.md, chapter 5).
+# Entrypoint of the EDCB container.
 #
 # Starts as root, prepares /var/local/edcb, then runs EpgTimerSrv as
 # PUID:PGID. A failure of any preparation step is reported and EpgTimerSrv is

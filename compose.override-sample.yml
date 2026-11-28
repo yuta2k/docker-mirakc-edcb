@@ -1,87 +1,96 @@
-# compose.override.yml の見本です。compose.override.yml にコピーして、環境に合わせて編集してください。
-# compose.override.yml は compose.yml に自動で重ねて読み込まれます(git 管理外)。
+# compose.override.yml のサンプルファイルです。
+# `compose.override.yml` にコピーし、環境に合わせて必要な箇所のコメント（#）を外してください。
+# `compose.override.yml` は `compose.yml` に自動でマージされます（git 管理外）。
 #
-# 重ね方の決まり:
-# - devices、volumes は compose.yml の定義に追加されます
-# - environment は同じ変数名なら上書き、無ければ追加されます
-# - ports は追加されます。置き換えたいときは `ports: !override` と書きます
+# 【マージのルール】
+# - devices / volumes: compose.yml の定義に追加されます
+# - environment: 同名の変数は上書き、無ければ追加されます
+# - ports: 追加されます（丸ごと置き換えたい場合は `ports: !override` を指定してください）
 #
-# 必要な部分だけを残し、ほかは消してかまいません。
-# 書いた内容は `docker compose config` で確認できます。
+# 不要なコメント行は削除して構いません。最終的な構成は `docker compose config` で確認できます。
 
 services:
   mirakc:
-    # チューナデバイスを指定する
+    # チューナーデバイスとカードリーダーのパスを指定してください
     # devices:
     #   - /dev/dvb:/dev/dvb
     #   - /dev/pt3video0
     #   - /dev/pt3video1
     #   - /dev/pt3video2
     #   - /dev/pt3video3
-    #   # カードリーダー(B-CAS)。コンテナ内の pcscd を使う場合(既定)は、USB デバイスを渡す。
-    #   # ホストの pcscd を使う場合は不要
+    #   # B-CAS カードリーダー。コンテナ内蔵の pcscd を使う場合（デフォルト）に指定します。
+    #   # ホスト側の pcscd を使う場合は不要です。
     #   - /dev/bus/usb:/dev/bus/usb
-    # ホストの pcscd を使う場合は、ソケットをマウントする(コンテナ内の pcscd は起動しなくなる)。
-    # ホストとコンテナの pcsc-lite の版が離れていると通信できないことがある(起動時のログに版が出る)
-    # (ホストに pcscd が無いときに、Docker が同名のディレクトリを作らずエラーにする書き方)
+
+    # ホスト側の pcscd を共有する場合は、ソケットをマウントしてください（コンテナ内蔵の pcscd は自動停止します）。
+    # ホストとコンテナで pcsc-lite のバージョン差が大きいと通信できない場合があります（起動ログで確認可能）。
+    # ※ create_host_path: false により、ホストにソケットが無い場合にディレクトリが作られるのを防ぎます。
     # volumes:
     #   - type: bind
     #     source: /run/pcscd/pcscd.comm
     #     target: /run/pcscd/pcscd.comm
     #     bind:
     #       create_host_path: false
-    # カードリーダーを使わない場合など、コンテナ内の pcscd を起動しないようにするには
+
+    # カードリーダーを使わないなど、コンテナ内蔵の pcscd を明示的に無効化したい場合
     # environment:
     #   - DISABLE_PCSCD=1
-    # mirakc のポートをホストに公開する場合
+
+    # mirakc の API ポートをホスト側にも公開したい場合
     # ports:
     #   - 40772:40772
 
-  # 同梱の mirakc を使わない(外部の mirakc / Mirakurun を使う)場合は、上の mirakc の設定を消して、
-  # 次の 2 行を有効にする。接続先は edcb.env の EDCB_BACKEND_DEFAULT_URL で指定する(Setup.md の「接続先」)
+  # 同梱の mirakc を使わず外部の mirakc / Mirakurun のみを使う場合は、
+  # 上の mirakc の設定を削除して次の 2 行を有効にしてください。
+  # 接続先は edcb.env の EDCB_BACKEND_DEFAULT_URL で指定します（docs/configuration.md 参照）。
   # mirakc:
   #   profiles: [disabled]
 
   edcb:
+    # ビルド引数をカスタマイズしたい場合（例: btrfs 向け容量確保のデフォルト値。docs/guides.md 参照）
     # build:
     #   args:
-    #     # Write_Default.so.ini の Prealloc の既定値 (Setup.md 参照)
     #     - EDCB_PREALLOC_DEFAULT=2
-    # Intel のハードウェアエンコード(QSV / VA-API)を使う場合は、見本の Dockerfile で拡張したイメージを使い、
-    # /dev/dri を渡す(amd64 のみ。使える GPU は edcb/hwaccel/intel/Dockerfile のコメント参照)。
-    # /dev/dri/renderD* の所有グループは自動で引き継がれるので、group_add は要らない。
-    # 上の build: とは同時に書けない(EDCB_PREALLOC_DEFAULT は、元のイメージを自分でビルドするときに指定する)
-    # 元のイメージは先に `docker build -t edcb-base:local edcb/` で作る(Setup.md の「ハードウェアエンコード」)
+
+    # Intel GPU でハードウェアエンコード（QSV / VA-API）を使う場合（amd64 のみ）。
+    # 事前に `docker build -t edcb-base:local edcb/` でベースイメージをビルドしてください。
+    # `/dev/dri/renderD*` のグループは自動引き継ぎされるため、group_add は不要です。
+    # ※ 上の `build:` とは同時に指定できません（詳細は docs/guides.md を参照）。
     # build:
     #   context: edcb/hwaccel/intel
     #   args:
-    #     # 拡張する元のイメージ
     #     - BASE_IMAGE=edcb-base:local
-    #     # QSVEncC も入れる場合は版を指定する(https://github.com/rigaya/QSVEnc/releases)
+    #     # QSVEncC も同梱する場合はバージョンを指定してください（https://github.com/rigaya/QSVEnc/releases）
     #     - QSVENCC_VERSION=8.32
     # devices:
     #   - /dev/dri
-    # HTTPS(edcb/ini/ssl_cert.pem を置いた場合。コンテナ内は 5511)と、EMWUI の SSE 専用ポート
-    # (コンテナ内は HTTP 用 5520 / HTTPS 用 5521)を公開する場合。compose.yml の 4510 / 5510 に追加される。
-    # EMWUI は SSE に「ブラウザで開いたポート + 10」を使うので、ホスト側の番号も 10 違いにする
-    # (例: 2 台目の構成なら 15510:5510、15520:5520、15511:5511、15521:5521)
+
+    # HTTPS（edcb/ini/ssl_cert.pem 配置時: 5511）および EMWUI の SSE 通知用ポート（HTTP: 5520 / HTTPS: 5521）を
+    # 公開する場合。compose.yml の 4510 / 5510 に追加されます。
+    # 公開先を LAN 側に限定したい場合は、`- 192.168.0.10:5511:5511` のように IP アドレスを付けてください。
+    # ※ EMWUI は通知に「ブラウザで開いたポート + 10」を使うため、ホスト側番号を変える場合も 10 違いにしてください
+    #   （例: 2 つ目の構成なら 15510:5510、15520:5520、15511:5511、15521:5521）。
     # ports:
     #   - 5520:5520
     #   - 5511:5511
     #   - 5521:5521
-    # 4510 / 5510 のホスト側の番号を変える場合は、.env に EDCB_HOST_HTTP_PORT=15510 のように書くか、
-    # 次のように置き換える(compose.yml のポートの定義を丸ごと置き換える。上の追加分もここに書く)
+
+    # 4510 / 5510 のホスト側ポートを変更したい場合は、.env に EDCB_HOST_HTTP_PORT=15510 と書くか、
+    # 以下のように !override で compose.yml の ports を丸ごと置き換えてください（追加ポートも含めて記載）。
     # ports: !override
     #   - 4510:4510
     #   - 5510:5510
+
     volumes:
-      # 録画ファイルの保存先を指定する
+      # 録画ファイルの保存先を指定してください
       # - /mnt/recorded:/recorded
-    # 実行ユーザは user: ではなく PUID / PGID で指定する(edcb.env-sample 参照)。
-    # user: を指定すると、コンテナは起動せずにエラーで終了する
+
+    # 実行ユーザーは user: ではなく環境変数 PUID / PGID で指定してください（edcb.env-sample 参照）。
+    # user: を指定するとコンテナは起動せずにエラー終了します。
     # group_add:
-    #   # 追加で渡したいグループ(録画先の共有グループなど)
+    #   # 録画保存先の共有グループなど、追加で付与したいグループ ID
     #   - "1001"
+
     # environment:
-    #   # 外部の mirakc / Mirakurun を使う場合(edcb.env に書いてもよい。edcb.env-sample 参照)
+    #   # 外部の mirakc / Mirakurun を使う場合（edcb.env への記載でも同じです。edcb.env-sample 参照）
     #   - EDCB_BACKEND_DEFAULT_URL=http://192.168.0.10:40772

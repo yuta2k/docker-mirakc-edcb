@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# Phase 6: the documents. Runs the steps of Setup.md from an empty folder (T60)
-# and the migration of docs/migration-v1-to-v2.md from a v1-like folder (T61)
-# with Docker Compose, in the order the documents give them.
+# Phase 6: the documents. Runs the setup flow of Setup.md, docs/configuration.md,
+# Readme.md and docs/guides.md from an empty folder (T60) and the migration of
+# docs/migration-v1-to-v2.md from a v1-like folder (T61) with Docker Compose.
 #
 # What differs from the documents, and why:
 # - The images are not built by Compose: a compose.test.yml (named in .env by
@@ -72,7 +72,7 @@ repo_copy "$D60"
 track_project "$P6SETUP"
 track_volume "${P6SETUP}_mirakc-epg"
 ok=1
-# 最短の手順
+# 1. 最短のセットアップ手順
 cp "$D60/mirakc/config-sample.yml" "$D60/mirakc/config.yml"
 cp "$D60/compose.override-sample.yml" "$D60/compose.override.yml"
 test_overlay "$D60"
@@ -93,24 +93,24 @@ for path in /E3/ /legacy/; do
   echo "GET $path -> $code"
   [ "$code" = 200 ] || ok=0
 done
-# 起動: edcbctl backends
+# Setup.md: 4. 起動と動作確認 (edcbctl backends)
 dc "$D60" exec -T edcb edcbctl backends > "$TMP/t60-backends" 2>&1; rc=$?
 cat "$TMP/t60-backends"; echo "(backends exit $rc)"
 [ $rc = 0 ] || ok=0
 grep -q '^DEFAULT: http://mirakc:40772 (reachable)$' "$TMP/t60-backends" || ok=0
-# 初回に書かれる設定
+# docs/configuration.md: 初回起動時に自動で設定される項目
 for kv in 'HttpNumThreads=50' 'EnableTCPSrv=1' 'CompatFlags=4095' 'EnableHttpSrv=1'; do
   grep -qx "$kv" "$D60/edcb/ini/EpgTimerSrv.ini" || { echo "!! no $kv"; ok=0; }
 done
-# WebUI での設定: allow-setting
+# Setup.md: 5. WebUI での初期設定 (allow-setting)
 dc "$D60" exec -T edcb edcbctl allow-setting on || ok=0
 dc "$D60" exec -T edcb edcbctl allow-setting status | tee "$TMP/t60-allow"
 grep -q 'allowed' "$TMP/t60-allow" || ok=0
 dc "$D60" exec -T edcb edcbctl allow-setting off || ok=0
-# 更新: edcbctl status
+# Readme.md: 更新手順 (edcbctl status) / docs/configuration.md: provision --diff
 dc "$D60" exec -T edcb edcbctl status || { echo "!! edcbctl status failed"; ok=0; }
 dc "$D60" exec -T edcb edcbctl provision --diff || ok=0
-# HTTPS: the certificate, the published port (here on 127.0.0.1) and docker compose up -d
+# docs/guides.md: HTTPS の有効化 (certificate, published port here on 127.0.0.1, docker compose up -d)
 openssl req -new -newkey rsa:2048 -nodes -x509 -days 1 -sha256 -subj /CN=edcb \
   -addext "subjectAltName = IP:127.0.0.1" -keyout "$TMP/t60-key.pem" -out "$TMP/t60-cert.pem" 2>/dev/null
 cat "$TMP/t60-cert.pem" "$TMP/t60-key.pem" > "$D60/edcb/ini/ssl_cert.pem"
@@ -207,24 +207,24 @@ echo "using $kind61"
 dc "$D61" up -d || { echo "!! the v1 containers did not start"; ok=0; }
 docker ps --filter "name=^/${PREFIX}-v1-" --format '{{.Names}} {{.Status}}'
 
-# 1. 今の状態を控える
+# 1. 現在の状態を控える
 (cd "$D61" && git rev-parse HEAD > v1-commit.txt && docker compose config > v1-config.txt) || ok=0
 echo "owner of edcb/ini: $(stat -c '%u:%g' "$D61/edcb/ini/EpgTimerSrv.ini")"
-# 何が変わるか: git pull stops at the untracked compose.yml
+# v2 での主な変更点: git pull stops at the untracked compose.yml
 if (cd "$D61" && "${G[@]}" pull -q) > "$TMP/t61-pull" 2>&1; then
   echo "!! git pull did not stop at compose.yml"; ok=0
 else
   grep -A1 'untracked working tree files would be overwritten' "$TMP/t61-pull" | grep -q 'compose.yml' ||
     { cat "$TMP/t61-pull"; ok=0; }
 fi
-# 2. 退避する
+# 2. ファイルとイメージをバックアップする
 mv "$D61/compose.yml" "$D61/compose.yml.v1"
 cp -a "$D61/edcb/ini" "$D61/edcb/ini.v1-backup"
 dc "$D61" -f compose.yml.v1 images || ok=0
-# 3. 更新する
+# 3. リポジトリを v2 へ更新する
 (cd "$D61" && git status --short && "${G[@]}" pull -q) || { echo "!! git pull failed"; ok=0; }
 [ -f "$D61/compose.yml" ] && [ ! -e "$D61/compose-sample.yml" ] || { echo "!! not at v2"; ok=0; }
-# 4. compose.override.yml と edcb.env を作る
+# 4. compose.override.yml と edcb.env を作成する
 cp "$D61/compose.override-sample.yml" "$D61/compose.override.yml"
 cp "$D61/edcb.env-sample" "$D61/edcb.env"
 mkdir -p "$D61/rec"
@@ -239,13 +239,13 @@ printf 'PUID=1000\nPGID=1000\n' >> "$D61/edcb.env"
 test_overlay "$D61"
 dc "$D61" config > "$TMP/t61-config.yml" || { echo "!! docker compose config failed"; ok=0; }
 grep -n 'container_name' "$TMP/t61-config.yml" && { echo "!! a fixed container name"; ok=0; }
-# 5. ビルドする: skipped (the test images are used)
-# 6. v1 のコンテナを止めて削除する
+# 5. v2 イメージをビルドする: skipped (the test images are used)
+# 6. v1 コンテナを停止・削除する
 dc "$D61" -f compose.yml.v1 down || ok=0
 [ -z "$(docker ps -aq --filter "name=^/${PREFIX}-v1-")" ] || { echo "!! v1 containers left"; ok=0; }
 # 7. 所有者を合わせる
 chown -R 1000:1000 "$D61/edcb/ini" "$D61/rec"
-# 8. 起動する
+# 8. v2 コンテナを起動する
 dc "$D61" up -d || ok=0
 C61=${P6MIGRATE}-edcb-1
 wait_health "$C61" healthy 300 || ok=0
@@ -256,7 +256,7 @@ docker logs "$C61" 2>&1 | grep -q '^provision: chscan ' && { echo "!! a channel 
 if [ -e /dev/bus/usb ]; then
   docker logs "${P6MIGRATE}-mirakc-1" 2>&1 | grep -q 'WARNING: /dev/bus/usb' && { echo "!! the USB warning"; ok=0; }
 fi
-# 9. 動作を確かめる. The ACL of the v1 data is kept as it is, and it may not
+# 9. 動作を確認する. The ACL of the v1 data is kept as it is, and it may not
 # allow the Docker network that connections to the published port come from;
 # so the WebUI is checked from inside the container (127.0.0.1), and the
 # result through the published port is only shown.
@@ -273,7 +273,7 @@ dc "$D61" exec -T edcb edcbctl backends || ok=0
 dc "$D61" exec -T edcb edcbctl status > "$TMP/t61-status" 2>&1
 cat "$TMP/t61-status"
 grep -q '^next reservation: 2030-01-01 20:00 .*Integration test' "$TMP/t61-status" || ok=0
-# 初回の起動で足されるもの: no existing key changed; the channel files are the same
+# 初回起動時に追加される設定: no existing key changed; the channel files are the same
 python3 - "$D61/edcb/ini.v1-backup" "$D61/edcb/ini" <<'EOF' || ok=0
 import glob, os, sys
 
@@ -311,7 +311,7 @@ for f in "$D61"/edcb/ini.v1-backup/Setting/*.ChSet4.txt "$D61/edcb/ini.v1-backup
 done
 docker ps --filter "name=^/${P6MIGRATE}-" --format '{{.Names}}' | grep -qx "$C61" || ok=0
 docker volume inspect "${P6MIGRATE}_mirakc-epg" >/dev/null 2>&1 || { echo "!! no new volume"; ok=0; }
-# 10. 片付ける
+# 10. バックアップ・不要ファイルを片付ける
 docker volume rm "$V1VOL" >/dev/null || { echo "!! cannot remove $V1VOL"; ok=0; }
 dc "$D61" down -t 120 || ok=0
 if [ $ok = 1 ]; then result T61 "PASS ($kind61)"; else result T61 "FAIL ($kind61)"; fi

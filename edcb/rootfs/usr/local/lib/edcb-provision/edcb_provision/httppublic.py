@@ -2,8 +2,7 @@
 
 The WebUI writes into HttpPublic at run time (EMWUI's library thumbnails under
 video/thumbs, and transcode logs under legacy/log and api/log when XCODE_LOG is
-on), so HttpPublic stays in the volume (docs/v2/design.md, chapter 6). The
-image carries the reference copy. When it differs from the copy installed last
+on), so HttpPublic stays in the volume. The image carries the reference copy. When it differs from the copy installed last
 time, the files that differ are backed up and replaced:
 
 - a file of the image that is missing or different in the volume is copied;

@@ -1,4 +1,4 @@
-"""Channel scans and the ChSet4 file of each kind (docs/v2/design.md, chapter 8).
+"""Channel scans and the ChSet4 file of each kind.
 
 A scan runs "EpgDataCap_Bon -d <BonDriver> -chscan" once per backend. It uses
 a copy of the backend's dual (M) BonDriver under a name of its own, so that
@@ -6,16 +6,15 @@ EDCB writes the result next to, not over, the ChSet4 files in use; the result
 is then moved to .provision/scan-<NAME>.ChSet4.txt. From there one ChSet4 per
 kind is made: M gets every row, T the rows of terrestrial spaces, S the rows
 of satellite spaces. A kind without tuners gets no file, which hides its
-BonDriver from EDCB (facts.md F3).
+BonDriver from EDCB (EDCB discovers BonDrivers from Setting/*.ChSet4.txt).
 
 EDCB itself adds the services it finds to Setting/ChSet5.txt and resets
 their EPG capture and search flags while doing so; the flags are put back
-after every scan (facts.md F3).
+after every scan.
 
 Only files recorded in the state file with an unchanged hash are replaced
-or deleted (design.md 5.3). A backend with a ChSet4 the user placed is
-neither scanned nor split, unless the user hands it over explicitly
-(edcbctl chscan --force).
+or deleted. A backend with a ChSet4 the user placed is neither scanned nor
+split, unless the user hands it over explicitly (edcbctl chscan --force).
 """
 
 import contextlib
@@ -49,7 +48,7 @@ CHSCAN_MODES = ("first", "never")
 # channel (mirakc answers 404, Mirakurun 503); EDCB's scan then skips the channel
 TUNER_REFUSED = "Tuner unavailable"
 # EDCB asks for EPG capture after a start that follows a scan (EpgTimerSrv
-# reads new channel files only when it starts, facts.md U11)
+# reads new ChSet4 files only when it starts; ReloadSetting rereads ChSet5 alone)
 EPGCAP_PENDING_REL = os.path.join(fsutil.STATE_DIR, "epgcap-pending")
 
 # the status line EpgDataCap_Bon rewrites every second with "\r"
@@ -66,7 +65,7 @@ def chset4_files(backend):
 
 
 def user_files(root, state, backend):
-    """The ChSet4 files of a backend that belong to the user (design.md 5.3)."""
+    """The ChSet4 files of a backend that belong to the user."""
     return [
         rel
         for rel in chset4_files(backend).values()
@@ -425,7 +424,7 @@ class Channels:
         return changes
 
     def drift(self, backend, info):
-        """Why the saved scan may not match the backend any more, or None (design.md 8.4)."""
+        """Why the saved scan may not match the backend any more, or None."""
         record = self.records.get(backend.name)
         if not record:
             return None
@@ -437,7 +436,7 @@ class Channels:
 
 
 def boot(env, paths, found, infos, state, backup, owner, *, dry_run, log, warn):
-    """The channel step of the provisioning (design.md 8.2 to 8.4). Return the number of changes."""
+    """The channel step of the provisioning (scan, drift check, split). Return the number of changes."""
     ch = Channels(paths.root, state, backup, owner, dry_run=dry_run, log=log, warn=warn)
     mode = chscan_mode(env)
     first = not os.path.exists(os.path.join(paths.root, CHSET5_REL))
@@ -495,7 +494,7 @@ def boot(env, paths, found, infos, state, backup, owner, *, dry_run, log, warn):
 
 
 def command(env, paths, names, *, all_backends=False, rebuild=False, force=False, log, warn, fetch=None):
-    """edcbctl chscan (design.md 9). Return the exit status."""
+    """Run edcbctl chscan. Return the exit status."""
     owner = fsutil.Owner.from_env(env)
     found, warnings = backends.parse_env(env)
     for w in warnings:

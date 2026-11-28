@@ -1,4 +1,4 @@
-"""The provisioning run (docs/v2/design.md, 5.1)."""
+"""Start-up provisioning orchestration."""
 
 import os
 import sys
@@ -80,7 +80,7 @@ def setup_backends(env, paths, owner, *, diff, r, fetch=None):
 
 
 def setup_channels(env, paths, found, infos, state, backup, owner, *, diff, r):
-    """Scan on the first start, split the scans into ChSet4 files (design.md 8).
+    """Scan on the first start and split the scans into ChSet4 files.
 
     Never raises, like setup_backends. Returns the number of changes.
     """

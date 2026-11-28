@@ -5,11 +5,10 @@ BonDriver files from the image, but the files in the volume stay: its ChSet4
 files, its [BonDriver_*.so] sections and rows of the viewing list ([TVTEST])
 in EpgTimerSrv.ini, and its records in .provision/. A kind whose tuners went
 down to 0 keeps its section and viewing list row (its ChSet4 is removed by
-the split, design.md 8.3).
+the split).
 
-The start-up only reports them; "edcbctl prune" removes them after a backup
-(docs/v2/phases/5-mirakc.md, task 4). A BonDriver whose ChSet4 the user placed
-or edited is left alone entirely. ChSet5.txt is never changed: several
+The start-up only reports them; "edcbctl prune" removes them after a backup.
+A BonDriver whose ChSet4 the user placed or edited is left alone entirely. ChSet5.txt is never changed: several
 backends may share services (edcbctl chscan --all --rebuild makes it again).
 Reservations fixed to a tuner of a removed BonDriver are only counted.
 """

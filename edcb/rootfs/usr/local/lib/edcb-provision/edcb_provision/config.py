@@ -1,9 +1,9 @@
 """Collect the ini keys to write from environment variables and override files.
 
-See docs/v2/design.md, chapters 3 and 4. Every entry is either forced (written
-on every start because the user asked for it) or a default (written only when
-the key is absent). A key that exists is never replaced by a default, even
-when its value is "0" or empty: that is how the WebUI stores "off".
+Every entry is either forced (written on every start because the user asked
+for it) or a default (written only when the key is absent). A key that exists
+is never replaced by a default, even when its value is "0" or empty: that is
+how the WebUI stores "off".
 """
 
 import os

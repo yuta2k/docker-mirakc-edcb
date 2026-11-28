@@ -75,7 +75,7 @@ def _cmd_chscan(args, env):
     )
     if rc == 0:
         # EpgTimerSrv reads the ChSet4 files and its tuner list only when it
-        # starts; ReloadSetting rereads ChSet5 alone (facts.md U11)
+        # starts; ReloadSetting rereads ChSet5 alone
         print(RESTART_HINT)
         print("EPG of the scanned channels is captured right after the restart.")
         if _print_status(paths.root, sys.stdout):
@@ -88,7 +88,7 @@ def _cmd_prune(args, env):
     r = provision.Reporter()
     rc, changed = prune.command(env, paths, diff=args.diff, log=r.log, warn=r.warn, out=sys.stdout)
     if rc == 0 and changed:
-        # EpgTimerSrv reads the tuner list and the ChSet4 files only when it starts (facts.md U11)
+        # EpgTimerSrv reads the tuner list and the ChSet4 files only when it starts
         print("Restart the container to have EDCB drop the removed BonDrivers: docker compose restart edcb")
         if _print_status(paths.root, sys.stdout):
             print("WARNING: a restart now stops the recording in progress", file=sys.stderr)

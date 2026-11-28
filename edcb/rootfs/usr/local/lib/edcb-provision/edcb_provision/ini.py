@@ -10,6 +10,8 @@ the same rules so that it sees the same values as EDCB:
 - A value enclosed in matching double or single quotes is unquoted.
 - Several blocks with the same section name act as one section; the first
   matching key in file order wins.
+- Note: EDCB itself does not skip a UTF-8 BOM on ini files, so a BOM breaks
+  matching on the first section header; new files are written without a BOM.
 
 Unlike configparser, only the lines of the keys that are changed are touched.
 Comments, blank lines, key order and the case of names are kept. The BOM and

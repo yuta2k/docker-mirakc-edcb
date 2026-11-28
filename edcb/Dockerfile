@@ -152,7 +152,8 @@ RUN apt-get update && \
   rm -rf /var/lib/apt/lists/*
 
 # BonDriver_LinuxMirakc. Kept outside /usr/local/lib/edcb: the provisioning copies it
-# there under one name per backend and kind, each with its own .ini (design.md 7.1)
+# there under one name per backend and kind, each with its own .ini
+# (BonDriver resolves its .ini via dladdr on its own .so path, so copies are required).
 COPY --from=build /app/BonDriver_LinuxMirakc/BonDriver_LinuxMirakc.so /usr/local/lib/edcb-bondriver/BonDriver_LinuxMirakc.so
 
 # entrypoint, edcbctl and the provisioning (Python, standard library only)
