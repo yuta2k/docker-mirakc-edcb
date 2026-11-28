@@ -41,6 +41,7 @@
 ## BonDriver_LinuxMirakc・mirakc / Mirakurun
 
 - `BonDriver_LinuxMirakc` は `dladdr` で自身の `.so` のパスを取得し、末尾に `.ini` を付けた設定ファイルを読み込みます。そのため、接続先・種別ごとに `.so` を別名で**コピー**して配置しています（シンボリックリンク不可）。
+- `BonDriver_LinuxMirakc` の受信用リングバッファは、ini の `BUFFER_SIZE` で決まります（`8d74b60` で追加。既定値は 128 MiB で、それ以前は約 23 MiB の固定長）。プロビジョニングが生成する ini では指定せず、上流の既定値を使っています。バッファは `malloc` で確保され、書き込み位置がバッファ全体を一巡するため、受信中の `EpgDataCap_Bon` は 1 プロセスあたり 1 分ほどで約 128 MiB を使います。同時に録画・EPG 取得するチューナー数に応じてメモリ使用量が増えるため、コンテナにメモリ制限を設ける場合は考慮してください。
 - チューニング空間（space）は `/api/channels` で同じ `type` が連続する区間ごとに 1 つ割り当てられ、ChSet4 にはその位置インデックスが記録されます。mirakc 側でチャンネルの並びを変えると選局先がずれるため、プロビジョニングで `/api/channels` のハッシュ比較によるずれ検知を行っています。
 - mirakc の `/api/services` には TSID が含まれないため、API 応答だけで ChSet4 / ChSet5 を生成することはできず、実スキャンが必要です。
 - mirakc は空いているチューナーを `config.yml` の記述順に割り当てます。EDCB と mirakc は互いに独立してチューナーを割り当てるため、両方で「専用チューナー（地上波専用・衛星専用）を先、両対応チューナーを後」に優先配置しています。
@@ -52,5 +53,6 @@
 - **コンテナ名・ボリューム名を固定しない**: 同じホストで本番・検証など複数構成を共存できるよう、`compose.yml` に `container_name` やボリュームの `name:` を書かず、Compose のプロジェクト名に委ねています。
 - **設定の 3 層分離**: 環境変数（構成と一致が必要な設定）＞上書き用 ini（固定したい設定）＞WebUI / EpgTimerNW（日常の運用設定）の 3 層に分け、プロビジョニングは「明示されたキー」と「未定義キーの既定値」以外は触りません。
 - **再配布・イメージ公開時の注意**:
-  - `xtne6f/EDCB` には `LICENSE-Civetweb.md` 以外の再配布条件の明記が見当たらず、`EMWUI` もライセンス表記がありません（`LICENSE/` は同梱ライブラリ向け）。`BonDriver_LinuxMirakc` は MIT です。
+  - `xtne6f/EDCB` には `LICENSE-Civetweb.md` 以外の再配布条件の明記が見当たりません。`BonDriver_LinuxMirakc` と `EMWUI` は MIT です。
+  - 同梱ソースのライセンス文（Civetweb、EMWUI とその同梱ライブラリ、BonDriver_LinuxMirakc、picojson、Lua、lua-zlib）は、イメージの `/usr/local/share/doc/<名前>/` に収録しています。Lua は単独のライセンスファイルがないため、`lua.h` 末尾のコメントを切り出しています。Legacy WebUI の同梱ライブラリのライセンス文は、`HttpPublic/legacy/` 内にあります。
   - `mirakc` コンテナは `libaribb25` を同梱するため、ビルド済みイメージの公開対象外（ローカルビルド前提）としています。

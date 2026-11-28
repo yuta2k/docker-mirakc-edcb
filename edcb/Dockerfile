@@ -3,12 +3,12 @@ ARG ARCH=
 # Upstream sources. These defaults are the only place where the versions are pinned.
 # Each *_COMMIT must be a full SHA-1; the build fails if the fetched source is not at that commit.
 ARG EDCB_REPO=https://github.com/xtne6f/EDCB.git
-ARG EDCB_REF=work-plus-s-260904
-ARG EDCB_COMMIT=ebf50c730ccf8c1732e0bd8a4e2a3417a94d9b2b
+ARG EDCB_REF=work-plus-s-261128
+ARG EDCB_COMMIT=087dc45f7cfd150dbc67dfc06535effe84e21b3a
 ARG BON_DRIVER_REPO=https://github.com/matching/BonDriver_LinuxMirakc.git
-ARG BON_DRIVER_COMMIT=cfbefc6d21dab4009db5f124984c1b720b76d869
+ARG BON_DRIVER_COMMIT=8d74b60db5112bf035e5f85f8a182d24f2480c75
 ARG EMWUI_REPO=https://github.com/EMWUI/EDCB_Material_WebUI.git
-ARG EMWUI_COMMIT=4e5b5c865a481cc8f443d6d468ee9571a8bfcf20
+ARG EMWUI_COMMIT=07e46c849f3d689ce4758e18a31f734334d5a90b
 ARG LUA_REPO=https://github.com/xtne6f/lua.git
 ARG LUA_COMMIT=00e941f334ea08557a8c0c428203456387d54eb3
 ARG LUA_ZLIB_REPO=https://github.com/xtne6f/lua-zlib.git
@@ -100,6 +100,21 @@ RUN mkdir -p /app/share/HttpPublic /app/share/Setting && \
   cp -R EDCB_Material_WebUI/Setting/. /app/share/Setting/ && \
   patch-legacy-util /app/share/HttpPublic/legacy/util.lua
 
+# licence texts of the bundled sources, installed into /usr/local/share/doc/<name>/
+# (the legacy WebUI keeps its *.LICENSE.txt files next to the scripts in HttpPublic/legacy).
+# cp fails the build when an upstream moves a file, so that the change is noticed.
+RUN mkdir -p /app/licenses/EDCB /app/licenses/EDCB_Material_WebUI /app/licenses/BonDriver_LinuxMirakc \
+    /app/licenses/picojson /app/licenses/lua /app/licenses/lua-zlib && \
+  cp EDCB/LICENSE-Civetweb.md /app/licenses/EDCB/ && \
+  cp -R EDCB_Material_WebUI/LICENSE EDCB_Material_WebUI/LICENSES /app/licenses/EDCB_Material_WebUI/ && \
+  cp BonDriver_LinuxMirakc/LICENSE /app/licenses/BonDriver_LinuxMirakc/ && \
+  cp BonDriver_LinuxMirakc/include/picojson/LICENSE /app/licenses/picojson/ && \
+  # Lua has no licence file: the notice is the last comment of lua.h
+  sed -n '/^\* Copyright (C) .* Lua\.org/,/^\*\*\*\*\*\*\*\*\*\*/p' lua/lua.h > /app/licenses/lua/LICENSE && \
+  grep -q 'Permission is hereby granted' /app/licenses/lua/LICENSE && \
+  # the licence of lua-zlib is in its README
+  cp lua-zlib/README /app/licenses/lua-zlib/
+
 FROM ${ARCH}ubuntu:26.04
 ARG EDCB_REPO
 ARG EDCB_REF
@@ -122,6 +137,8 @@ ENV TZ=Asia/Tokyo
 
 # WebUI files and EMWUI's initial Setting/ files (copied into the volume on start-up)
 COPY --from=build /app/share /usr/local/share/edcb
+# licence texts of the bundled sources
+COPY --from=build /app/licenses/ /usr/local/share/doc/
 
 # copy Lua modules for EDCB
 RUN mkdir -p /usr/local/lib/lua/5.2

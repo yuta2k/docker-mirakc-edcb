@@ -53,7 +53,7 @@ sudo EDCBTEST_IMAGE=edcb:ci EDCBTEST_SKIP_BUILD=1 tests/integration/run.sh
 
 - `run.sh` — エントリポイント。設定・前提チェック、後片付け、集計
 - `lib.sh` — 共通ヘルパー関数（`result`、`section`、`run`、`wait_log`、`wait_health` など）
-- `phase2.sh` — プロビジョニング基盤・実行ユーザー・WebUI・ヘルスチェックの検証（T0〜T15）
+- `phase2.sh` — プロビジョニング基盤・実行ユーザー・WebUI・ヘルスチェック・同梱ソースのライセンス文の検証（T0〜T15）
 - `phase3.sh` — 複数バックエンド・BonDriver パッチ・チューナー数設定の検証（T30〜T39）。テスト用イメージの python3 でモック Mirakurun（`edcb/tests/fake_mirakurun.py`）をテスト用ネットワークに起動し、ホスト名接続を検証する（到達不能テスト T35 には文書用 IP `192.0.2.1` を使用）
 - `phase4.sh` — チャンネルスキャン・種別分割・`edcbctl` の検証（T40〜T49）。`phase3.sh` のネットワークと `fake` を使用する。モック Mirakurun は空パケットしか返さず本物の `EpgDataCap_Bon` ではサービスが見つからないため、スキャンはモックの `EpgDataCap_Bon`（`edcb/tests/fake_epgdatacap.py`、環境変数 `EDCB_PROVISION_EPGDATACAP` で差し替え）で行う。T47 のみ本物の `EpgDataCap_Bon` を実行し、全チャンネルを選局すること・何も見つからない場合にファイルを変更しないことを検証する。T46 は `EDCBTEST_REAL_INI` の `Setting/` に ChSet4 と ChSet5 があれば一時ディレクトリへコピーして使用する（無ければ合成データを使用）
 - `phase5.sh` — mirakc コンテナと周辺機能の検証（T50〜T58）。mirakc イメージをビルドして `mirakc/config-sample.yml` で起動し、内蔵 `pcscd` の起動・停止切り替え（ダミーソケットのマウント、`DISABLE_PCSCD=1`）、`docker stop` の所要時間、`docker restart` 後の再起動を検証する（チューナー・カードリーダー不要）。T56 は mirakc を無効化した `compose.override.yml` で `docker compose config` を検証する。T57 は Intel ハードウェアエンコード用 Dockerfile をテスト用イメージの上にビルドする（amd64 のみ・GPU 不要。GitHub API で QSVEncC の最新版を取得）。T58 は `phase3.sh` のネットワークと `fake`、`phase4.sh` の `FAKESCAN` を使い、接続先を外したときの起動時警告と `edcbctl prune` を検証する

@@ -1,4 +1,4 @@
-From 20b9ec7e0548c4b9a51b733dfe467e0453b7c638 Mon Sep 17 00:00:00 2001
+From ae47e7b940411a969e592597a3286362712a7308 Mon Sep 17 00:00:00 2001
 From: yuta2k <yt_ahsa@outlook.com>
 Date: Sun, 4 Oct 2026 21:20:58 +0900
 Subject: [PATCH 1/2] Write_Default:
@@ -36,10 +36,10 @@ Co-Authored-By: Claude Opus 5.5 (1M context) <noreply@anthropic.com>
  3 files changed, 38 insertions(+), 1 deletion(-)
 
 diff --git a/Write_Default/Write_Default/WriteMain.cpp b/Write_Default/Write_Default/WriteMain.cpp
-index b9ee912a..a32949c4 100644
+index ad5a750..4932605 100644
 --- a/Write_Default/Write_Default/WriteMain.cpp
 +++ b/Write_Default/Write_Default/WriteMain.cpp
-@@ -10,11 +10,16 @@
+@@ -10,6 +10,10 @@
  #include <poll.h>
  #include <signal.h>
  #include <unistd.h>
@@ -47,8 +47,10 @@ index b9ee912a..a32949c4 100644
 +#include <sys/vfs.h>
 +#include <linux/magic.h>
 +#endif
- #endif
  
+ extern char** environ;
+ #endif
+@@ -17,6 +21,7 @@ extern char** environ;
  CWriteMain::CWriteMain(void)
  {
  	this->writeBuffSize = 0;
@@ -56,7 +58,7 @@ index b9ee912a..a32949c4 100644
  }
  
  
-@@ -23,6 +28,13 @@ CWriteMain::~CWriteMain(void)
+@@ -25,6 +30,13 @@ CWriteMain::~CWriteMain(void)
  	Stop();
  }
  
@@ -70,7 +72,7 @@ index b9ee912a..a32949c4 100644
  void CWriteMain::SetBufferSize(
  	DWORD buffSize
  	)
-@@ -85,7 +97,17 @@ BOOL CWriteMain::Start(
+@@ -87,7 +99,17 @@ BOOL CWriteMain::Start(
  	}
  
  	//ディスクに容量を確保
@@ -90,7 +92,7 @@ index b9ee912a..a32949c4 100644
  #ifdef _WIN32
  			SetEndOfFile((HANDLE)_get_osfhandle(_fileno(this->file.get())));
 diff --git a/Write_Default/Write_Default/WriteMain.h b/Write_Default/Write_Default/WriteMain.h
-index d6f5bc3c..4511e069 100644
+index 9244024..72bd522 100644
 --- a/Write_Default/Write_Default/WriteMain.h
 +++ b/Write_Default/Write_Default/WriteMain.h
 @@ -15,6 +15,13 @@ public:
@@ -113,10 +115,10 @@ index d6f5bc3c..4511e069 100644
  	DWORD writeBuffSize;
 +	int prealloc;
  	LONGLONG wrotePos;
- 	recursive_mutex_ wroteLock;
+ 	std::recursive_mutex wroteLock;
  
 diff --git a/Write_Default/Write_Default/Write_Default.cpp b/Write_Default/Write_Default/Write_Default.cpp
-index 951cfd5f..200e617a 100644
+index 016d101..3b94e61 100644
 --- a/Write_Default/Write_Default/Write_Default.cpp
 +++ b/Write_Default/Write_Default/Write_Default.cpp
 @@ -115,6 +115,11 @@ void WINAPI Setting(
@@ -148,5 +150,5 @@ index 951cfd5f..200e617a 100644
  		*id = g_instMng.push(ptr);
  	}catch( std::bad_alloc& ){
 -- 
-2.55.0
+2.56.0
 

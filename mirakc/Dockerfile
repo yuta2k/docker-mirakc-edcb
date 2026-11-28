@@ -1,15 +1,15 @@
 # mirakc is pinned to a release tag and the digest of its multi-platform image.
 # These defaults are the only place where the version is pinned; the weekly
 # upstream-check workflow opens a PR when a newer release exists.
-# The image is Debian based (trixie for 3.4.88): the packages installed below
+# The image is Debian based (trixie for 3.4.94): the packages installed below
 # still come from its repository at build time.
-ARG MIRAKC_VERSION=3.4.88
-ARG MIRAKC_DIGEST=sha256:cc30c3ac74ddc15c115c13cc1a6724c3788ebe35a41a89a595ad7f2116f43ef2
+ARG MIRAKC_VERSION=3.4.94
+ARG MIRAKC_DIGEST=sha256:e5d58522dd22e8bc17ae7656d760e52428df9db19258b3ce10acbb51f89b60bc
 FROM mirakc/mirakc:${MIRAKC_VERSION}-debian@${MIRAKC_DIGEST}
 
 # libaribb25 is pinned to a commit; the build fails if the fetched source is not at that commit
 ARG LIBARIBB25_REPO=https://github.com/tsukumijima/libaribb25.git
-ARG LIBARIBB25_COMMIT=dc1d96a90ea554d8997b238fd6712eccf553cdb3
+ARG LIBARIBB25_COMMIT=0676da1cb1e43792555e127a6c062363af7d35c7
 
 RUN BUILD_DEPENDENCIES="ca-certificates git build-essential cmake libpcsclite-dev pkg-config" && \
   apt-get update && \

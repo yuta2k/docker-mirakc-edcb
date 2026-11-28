@@ -8,77 +8,77 @@ Resolve it with getaddrinfo() (IPv4) on every connect instead of once,
 so that a host name such as a Docker service name works and a changed
 address is followed without reloading the driver. A failed lookup is
 reported and handled as a failed connect.
+
+The Host header added upstream is built from the same copy: its buffer
+holds a host name of up to 255 bytes instead of 32 bytes, and the port is
+printed unsigned, as a short 40772 was printed as -24764.
 ---
- src/http_proc.hpp | 48 +++++++++++++++++++++++------------------------
- 1 file changed, 24 insertions(+), 24 deletions(-)
+ src/http_proc.hpp | 38 ++++++++++++++++++++++++++++++--------
+ 1 file changed, 30 insertions(+), 8 deletions(-)
 
 diff --git a/src/http_proc.hpp b/src/http_proc.hpp
-index f865efe..91491c6 100644
+index 769e929..b545827 100644
 --- a/src/http_proc.hpp
 +++ b/src/http_proc.hpp
-@@ -54,12 +54,9 @@ public:
+@@ -31,7 +31,8 @@ protected:
+ 	char buf[ HTTP_BUFFER_SIZE + 1 ];
+ 	int bufsize;
+ 
+-	char hostHeader[ 32 ];
++	// "Host: <host>:<port>"; a host name of up to 255 bytes must fit
++	char hostHeader[ 6 + 255 + 1 + 5 + 1 ];
+ 
+ public:
+ 	MirakcConnectBase()
+@@ -61,7 +62,9 @@ public:
  class MirakcConnectHttp : public MirakcConnectBase
  {
  private:
--#if 1
 -	struct sockaddr_in s_addr;
--#else
--	struct addrinfo hints;
--	struct addrinfo *addr;
--#endif
 +	// resolved on every connect() so that a changed address is followed
 +	char host[ 256 ];
 +	unsigned short port;
  	
  public:
  	MirakcConnectHttp( char *host, short port );
-@@ -82,34 +79,37 @@ public:
+@@ -84,21 +87,40 @@ public:
  
  MirakcConnectHttp::MirakcConnectHttp( char *host, short port )
  {
--#if 1
 -	s_addr.sin_addr.s_addr = inet_addr( host );
 -	s_addr.sin_port        = htons( port );
 -	s_addr.sin_family      = AF_INET;
--#endif
 +	::snprintf( this->host, sizeof( this->host ), "%s", host );
 +	this->port = (unsigned short)port;
-+}
-+
-+
-+int MirakcConnectHttp::connect()
-+{
-+	int ret;
+ 
+-	snprintf( hostHeader, sizeof(hostHeader), "Host: %s:%d", host, port );
++	// port is a short: print the unsigned copy, or 40772 would become -24764
++	snprintf( hostHeader, sizeof(hostHeader), "Host: %s:%u", this->host, (unsigned int)this->port );
+ }
+ 
+ 
+ int MirakcConnectHttp::connect()
+ {
+ 	int ret;
+-	
 +	struct addrinfo hints;
 +	struct addrinfo *addr;
 +	char service[ 8 ];
- 
--#if 0
++
 +	// an IP address or a host name (IPv4 only)
- 	memset( &hints, 0, sizeof(hints) );
- 	hints.ai_socktype = SOCK_STREAM;
- 	hints.ai_family = AF_INET;
++	memset( &hints, 0, sizeof(hints) );
++	hints.ai_socktype = SOCK_STREAM;
++	hints.ai_family = AF_INET;
 +	::snprintf( service, sizeof( service ), "%u", (unsigned int)port );
- 
--	int ret; 
--	
--	ret = getaddrinfo( host, NULL, &hints, &addr );
++
 +	ret = getaddrinfo( host, service, &hints, &addr );
- 	if( ret != 0 ) {
--		// error
++	if( ret != 0 ) {
 +		ERROR_OUTPUT( "cannot resolve %s (%s)", host, gai_strerror( ret ) );
 +		s = -1;
 +		errno = EHOSTUNREACH;
 +		return -1;
- 	}
--#endif
--}
- 
--
--int MirakcConnectHttp::connect()
--{
--	int ret;
--	
++	}
++
  	s = socket(AF_INET, SOCK_STREAM, 0);
  
 -	ret = ::connect( s, (sockaddr *)&s_addr, sizeof( s_addr ) );

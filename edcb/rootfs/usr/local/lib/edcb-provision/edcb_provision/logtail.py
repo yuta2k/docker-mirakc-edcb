@@ -1,7 +1,8 @@
 """Copy EDCB's debug logs to standard output (EDCB_LOG_STDOUT).
 
 EDCB writes its debug logs only to files in /var/local/edcb. This follows
-EpgTimerSrvDebugLog.txt and EpgDataCap_Bon_DebugLog-*.txt, including files
+EpgTimerSrvDebug.log and EpgDataCap_Bon_Debug-*.log (EpgTimerSrvDebugLog.txt
+and EpgDataCap_Bon_DebugLog-*.txt before work-plus-s-261128), including files
 that appear later, and prints new lines with the name of the log. Lines that
 were already in a file when following started are not printed again.
 """
@@ -12,14 +13,21 @@ import signal
 import sys
 import time
 
-PATTERNS = ["EpgTimerSrvDebugLog.txt", "EpgDataCap_Bon_DebugLog-*.txt"]
+# the current names first, then the names of older EDCB versions
+PATTERNS = [
+    "EpgTimerSrvDebug.log",
+    "EpgDataCap_Bon_Debug-*.log",
+    "EpgTimerSrvDebugLog.txt",
+    "EpgDataCap_Bon_DebugLog-*.txt",
+]
 
 
 def _label(path):
+    """EpgTimerSrv or EpgDataCap_Bon-<n>, the same for both naming schemes."""
     name = os.path.basename(path)
-    if name == "EpgTimerSrvDebugLog.txt":
+    if name.startswith("EpgTimerSrv"):
         return "EpgTimerSrv"
-    return name.removesuffix(".txt").replace("_DebugLog", "")
+    return name.removesuffix(".log").removesuffix(".txt").replace("_DebugLog", "").replace("_Debug", "")
 
 
 class Follower:

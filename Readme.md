@@ -134,7 +134,7 @@ docker compose up -d
 ### BonDriver_LinuxMirakc への独自パッチ（`edcb/patches/bondriver/`）
 
 - `0001-Resolve-SERVER_HOST-on-every-connect.patch`  
-  接続先にホスト名を指定可能にし、接続のたびに名前解決を行います。接続先コンテナの IP アドレスが変わってもそのまま再接続できます。
+  接続先にホスト名を指定可能にし、接続のたびに名前解決を行います。接続先コンテナの IP アドレスが変わってもそのまま再接続できます。あわせて、上流で追加された Host ヘッダーのポート番号が負の値になる不具合と、長いホスト名が切り詰められる問題を修正します。
 - `0002-Bound-the-copies-into-the-response-buffers.patch`  
   API 応答を固定長バッファへ境界チェックなしでコピーしていた不具合を修正します（チャンネル数が多い構成での破損を防止）。
 - `0003-Reconnect-when-the-stream-is-closed-while-receiving.patch`  
