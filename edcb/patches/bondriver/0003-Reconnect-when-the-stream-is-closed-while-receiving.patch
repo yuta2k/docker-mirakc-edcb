@@ -12,35 +12,38 @@ Request the stream of the current channel again, after 1, 2, 4 and then
 every 5 seconds, until it succeeds or SetChannel() / CloseTuner() stops
 the thread. Stopping now shuts the socket down for both directions under
 a lock (abort()), which wakes up a blocked recv() or connect() at once;
-further connects fail until resume(). The socket is initialized to -1.
+further connects fail until resume(). This happens before the 5-second
+join timeout added upstream, which is kept for a put_TsStream() waiting
+for buffer space; shutdownBoth() takes the same lock.
 ---
- src/BonDriver_LinuxMirakc.cpp | 63 +++++++++++++++++++++++++++--
+ src/BonDriver_LinuxMirakc.cpp | 66 ++++++++++++++++++++++++++++--
  src/BonDriver_LinuxMirakc.hpp |  3 ++
  src/http_proc.hpp             | 75 +++++++++++++++++++++++++++++++++--
- 3 files changed, 134 insertions(+), 7 deletions(-)
+ 3 files changed, 136 insertions(+), 8 deletions(-)
 
 diff --git a/src/BonDriver_LinuxMirakc.cpp b/src/BonDriver_LinuxMirakc.cpp
-index f7142ff..b2184bc 100644
+index 0f0783e..d4ca810 100644
 --- a/src/BonDriver_LinuxMirakc.cpp
 +++ b/src/BonDriver_LinuxMirakc.cpp
-@@ -120,6 +120,7 @@ CBonTuner::CBonTuner()
+@@ -126,6 +126,7 @@ CBonTuner::CBonTuner()
  	m_dwCurChannel = 0xffffffff;
  
  	m_hRecvThread = 0;
 +	m_szStreamUrl[0] = 0;
  
  	// GrabTsDataインスタンス作成
- 	m_pGrabTsData = new GrabTsData();
-@@ -199,7 +200,7 @@ void CBonTuner::CloseTuner()
+ 	m_pGrabTsData = new GrabTsData(g_BufferSize);
+@@ -205,8 +206,7 @@ void CBonTuner::CloseTuner()
  
  	// スレッド終了
  	if (m_hRecvThread) {
 -		conn->shutdown();
-+		conn->abort();
- 		pthread_join(m_hRecvThread, NULL);
+-//		pthread_join(m_hRecvThread, NULL);
++		// waitForRecvThreadFinish() wakes the receiving thread up (abort())
+ 		waitForRecvThreadFinish();
  		m_hRecvThread = 0;
  	}
-@@ -451,6 +452,8 @@ const BOOL CBonTuner::SetChannel(const DWORD dwSpace, const DWORD dwChannel)
+@@ -458,6 +458,8 @@ const BOOL CBonTuner::SetChannel(const DWORD dwSpace, const DWORD dwChannel)
  	// TSデータパージ
  	PurgeTsStream();
  
@@ -49,8 +52,8 @@ index f7142ff..b2184bc 100644
  	// 受信スレッド起動
  	int ret;
  	ret = pthread_create( &m_hRecvThread, NULL, CBonTuner::RecvThread, (void *)this ); 
-@@ -617,12 +620,18 @@ void *CBonTuner::RecvThread( void *pParam )
- 		ret = pThis->conn->recvBody( buf, BUF_SIZE );
+@@ -634,12 +636,18 @@ void *CBonTuner::RecvThread( void *pParam )
+ 		ret = pThis->conn->recvBody( buf, buf_size );
  		if( ret == 0 ) { // disconnect
  			pThis->conn->disconnect();
 -			break;
@@ -70,7 +73,7 @@ index f7142ff..b2184bc 100644
  		}
  		
  		pThis->m_pGrabTsData->put_TsStream( (BYTE *)buf, ret );
-@@ -634,11 +643,59 @@ void *CBonTuner::RecvThread( void *pParam )
+@@ -655,9 +663,58 @@ void *CBonTuner::RecvThread( void *pParam )
  	return 0;
  }
  
@@ -80,7 +83,7 @@ index f7142ff..b2184bc 100644
 +// SetChannel() or CloseTuner() stops the receiving thread (returns FALSE).
 +BOOL CBonTuner::Reconnect(void)
 +{
-+	char szHeader[ 64 ];
++	char szHeader[ 128 ];
 +	sprintf(szHeader, "Connection: close\r\nX-Mirakurun-Priority: %d", g_Priority);
 +	char respHeader[ 512 ];
 +	int respCode;
@@ -123,18 +126,25 @@ index f7142ff..b2184bc 100644
  void CBonTuner::waitForRecvThreadFinish(void)
  {
  	if( m_hRecvThread > 0 ) {
++		// wake up a blocked recv() / connect() and stop reconnecting at once;
++		// the timeout below remains for a put_TsStream() waiting for buffer space
 +		conn->abort();
+ #if 0
  		pthread_join(m_hRecvThread, NULL); // todo
  		m_hRecvThread = 0;
+@@ -677,6 +734,7 @@ void CBonTuner::waitForRecvThreadFinish(void)
+ #endif
+ 
  	}
 +	conn->resume();
  }
  
+ static bool timedJoin(pthread_t th, int timeoutMs)
 diff --git a/src/BonDriver_LinuxMirakc.hpp b/src/BonDriver_LinuxMirakc.hpp
-index 0104e21..c5e24ae 100644
+index 15ae8b2..9e4d125 100644
 --- a/src/BonDriver_LinuxMirakc.hpp
 +++ b/src/BonDriver_LinuxMirakc.hpp
-@@ -86,10 +86,13 @@ protected:
+@@ -87,10 +87,13 @@ protected:
  	BOOL SendRequest(char *url, char **body, int *bodysize);
  
  	static void *RecvThread( void *pParam );
@@ -149,7 +159,7 @@ index 0104e21..c5e24ae 100644
  	void waitForRecvThreadFinish(void);
  };
 diff --git a/src/http_proc.hpp b/src/http_proc.hpp
-index ee0f47a..4253feb 100644
+index 2c5a720..e231874 100644
 --- a/src/http_proc.hpp
 +++ b/src/http_proc.hpp
 @@ -16,6 +16,7 @@
@@ -160,9 +170,9 @@ index ee0f47a..4253feb 100644
  
  #include <algorithm>
  
-@@ -29,15 +30,26 @@ protected:
- 	char buf[ 188 * 256 + 1 ];
- 	int bufsize;
+@@ -34,17 +35,26 @@ protected:
+ 	// "Host: <host>:<port>"; a host name of up to 255 bytes must fit
+ 	char hostHeader[ 6 + 255 + 1 + 5 + 1 ];
  
 +	// guards s and aborted: abort() is called from another thread than the receiving one
 +	pthread_mutex_t lock;
@@ -173,8 +183,8 @@ index ee0f47a..4253feb 100644
  public:
  	MirakcConnectBase()
  	{
-+		s = -1;
-+		bufsize = 0;
+ 		s = -1;
+ 		bufsize = 0;
 +		aborted = false;
 +		pthread_mutex_init( &lock, NULL );
  	}
@@ -187,10 +197,10 @@ index ee0f47a..4253feb 100644
  	}
  	
  	virtual int connect() = 0;
-@@ -50,6 +62,12 @@ public:
- 
+@@ -58,6 +68,12 @@ public:
  	void disconnect();
  	void shutdown();
+ 	void shutdownBoth();
 +
 +	// Wake up a thread blocked on this connection and make further connects
 +	// fail until resume() is called.
@@ -200,7 +210,7 @@ index ee0f47a..4253feb 100644
  };
  
  class MirakcConnectHttp : public MirakcConnectBase
-@@ -106,7 +124,10 @@ int MirakcConnectHttp::connect()
+@@ -117,7 +133,10 @@ int MirakcConnectHttp::connect()
  		return -1;
  	}
  
@@ -212,7 +222,7 @@ index ee0f47a..4253feb 100644
  
  	ret = ::connect( s, addr->ai_addr, addr->ai_addrlen );
  
-@@ -135,7 +156,9 @@ int MirakcConnectUnix::connect()
+@@ -149,7 +168,9 @@ int MirakcConnectUnix::connect()
  {
  	int ret;
  	
@@ -221,9 +231,9 @@ index ee0f47a..4253feb 100644
 +		return -1;
 +	}
  
- 	//ret = ::connect( s, addr->ai_addr, addr->ai_addrlen );
  	ret = ::connect( s, (sockaddr *)&addr, sizeof( addr ) );
-@@ -162,21 +185,66 @@ static bool appendResponceHeader( char *responceHeader, size_t responceHeaderSiz
+ 
+@@ -175,27 +196,74 @@ static bool appendResponceHeader( char *responceHeader, size_t responceHeaderSiz
  	return true;
  }
  
@@ -248,7 +258,15 @@ index ee0f47a..4253feb 100644
  		::shutdown(s, SHUT_WR);
  	}
 +	pthread_mutex_unlock( &lock );
+ }
  
+ void MirakcConnectBase::shutdownBoth()
+ {
++	pthread_mutex_lock( &lock );
+ 	if( s >= 0 ) {
+ 		::shutdown(s, SHUT_RDWR);
+ 	}
++	pthread_mutex_unlock( &lock );
  }
  
  void MirakcConnectBase::disconnect()
@@ -290,7 +308,7 @@ index ee0f47a..4253feb 100644
  }
  
  int MirakcConnectBase::sendGetRequest_WaitBody( char *url, char *requestHeader, char *responceHeader, size_t responceHeaderSize, int *responceCode, char **body, int *bodysize )
-@@ -318,8 +386,7 @@ int MirakcConnectBase::sendGetRequest_WaitHeader( char *url, char *requestHeader
+@@ -337,8 +405,7 @@ int MirakcConnectBase::sendGetRequest_WaitHeader( char *url, char *requestHeader
  			return -1;
  		}
  		if( ret == 0 ){

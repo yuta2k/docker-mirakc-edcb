@@ -5,7 +5,7 @@ Serves fixed data for /api/tuners, /api/channels, /api/services, /api/status
 and /api/version, and an endless stream of TS null packets for
 /api/channels/<type>/<channel>/stream. Every request is logged as one line:
 
-    ACCESS <method> <path> priority=<X-Mirakurun-Priority>
+    ACCESS <method> <path> priority=<X-Mirakurun-Priority> host=<Host>
 
 Used by pytest (FakeMirakurun) and by tests/integration (run as a script):
 
@@ -134,7 +134,8 @@ class _Handler(BaseHTTPRequestHandler):
     def _access(self):
         fake = self.server.fake
         priority = self.headers.get("X-Mirakurun-Priority", "-")
-        line = f"ACCESS {self.command} {self.path} priority={priority}"
+        host = self.headers.get("Host", "-")
+        line = f"ACCESS {self.command} {self.path} priority={priority} host={host}"
         with fake.lock:
             fake.requests.append(self.path)
             if fake.log:

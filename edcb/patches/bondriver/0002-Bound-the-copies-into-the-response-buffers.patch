@@ -18,10 +18,10 @@ every channel) overflowed them.
  2 files changed, 107 insertions(+), 36 deletions(-)
 
 diff --git a/src/BonDriver_LinuxMirakc.cpp b/src/BonDriver_LinuxMirakc.cpp
-index df384dc..f7142ff 100644
+index 48ca805..0f0783e 100644
 --- a/src/BonDriver_LinuxMirakc.cpp
 +++ b/src/BonDriver_LinuxMirakc.cpp
-@@ -437,7 +437,7 @@ const BOOL CBonTuner::SetChannel(const DWORD dwSpace, const DWORD dwChannel)
+@@ -444,7 +444,7 @@ const BOOL CBonTuner::SetChannel(const DWORD dwSpace, const DWORD dwChannel)
  	char respHeader[ 512 ]; // todo
  	int respCode;
  	int rc;
@@ -30,7 +30,7 @@ index df384dc..f7142ff 100644
  	if( rc != 0 || respCode != 200 ) {
  		ERROR_OUTPUT( "%s: Tuner unavailable (rc:%d, resp:%d)", g_TunerName, rc, respCode );
  		conn->disconnect();
-@@ -580,15 +580,18 @@ BOOL CBonTuner::SendRequest(char *url, char **body, int *bodysize)
+@@ -587,15 +587,18 @@ BOOL CBonTuner::SendRequest(char *url, char **body, int *bodysize)
  
  		int respCode;
  		char respHeader[ 512 ]; // todo
@@ -52,10 +52,10 @@ index df384dc..f7142ff 100644
  		}
  
 diff --git a/src/http_proc.hpp b/src/http_proc.hpp
-index 91491c6..ee0f47a 100644
+index b545827..2c5a720 100644
 --- a/src/http_proc.hpp
 +++ b/src/http_proc.hpp
-@@ -42,8 +42,9 @@ public:
+@@ -49,8 +49,9 @@ public:
  	
  	virtual int connect() = 0;
  
@@ -67,7 +67,7 @@ index 91491c6..ee0f47a 100644
  
  	int recvBody( char *body, size_t size );
  
-@@ -145,6 +146,22 @@ int MirakcConnectUnix::connect()
+@@ -158,6 +159,22 @@ int MirakcConnectUnix::connect()
  
  /*************************************************/
  
@@ -90,7 +90,7 @@ index 91491c6..ee0f47a 100644
  void MirakcConnectBase::shutdown()
  {
  	if( s >= 0 ) {
-@@ -162,15 +179,26 @@ void MirakcConnectBase::disconnect()
+@@ -181,15 +198,26 @@ void MirakcConnectBase::disconnect()
  	s = -1;
  }
  
@@ -120,7 +120,7 @@ index 91491c6..ee0f47a 100644
  	}
  
  	char send_string[ 2024 ];
-@@ -178,18 +206,21 @@ int MirakcConnectBase::sendGetRequest_WaitBody( char *url, char *requestHeader,
+@@ -197,18 +225,21 @@ int MirakcConnectBase::sendGetRequest_WaitBody( char *url, char *requestHeader,
  
  	ret = ::send( s, send_string, strlen( send_string ), 0 );
  	if( ret < 0 ) {
@@ -145,7 +145,7 @@ index 91491c6..ee0f47a 100644
  
  			disconnect();
  			return 0;
-@@ -199,45 +230,76 @@ int MirakcConnectBase::sendGetRequest_WaitBody( char *url, char *requestHeader,
+@@ -218,45 +249,76 @@ int MirakcConnectBase::sendGetRequest_WaitBody( char *url, char *requestHeader,
  		if( state == 0 ) { // state reading
  			char *p;
  			p = ::strchr( buf, ' ' );
@@ -236,7 +236,7 @@ index 91491c6..ee0f47a 100644
  	ret = connect();
  	if( ret < 0 ) {
  		return -errno - 2000;
-@@ -265,28 +327,34 @@ int MirakcConnectBase::sendGetRequest_WaitHeader( char *url, char *requestHeader
+@@ -284,28 +346,34 @@ int MirakcConnectBase::sendGetRequest_WaitHeader( char *url, char *requestHeader
  		if( state == 0 ) { // state reading
  			char *p;
  			p = ::strchr( buf, ' ' );

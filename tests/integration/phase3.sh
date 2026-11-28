@@ -110,7 +110,11 @@ bon "$C31" 5 -d BonDriver_LinuxMirakc.so > "$TMP/t32" 2>&1
 a1=$(naccess "$FA" "GET /api/channels "); b1=$(naccess "$FB" "GET /api/channels ")
 echo "/api/channels: fake-a $a0 -> $a1, fake-b $b0 -> $b1"
 grep -i "error\|cannot" "$TMP/t32" | head -5
-if [ "$a1" -gt "$a0" ] && [ "$b1" = "$b0" ]; then result T32 PASS; else result T32 FAIL; fi
+# the Host header (added upstream) carries the host name and the unsigned port:
+# printed as a short, 40772 would be -24764
+host=$(access "$FA" | grep "GET /api/channels " | tail -n 1 | sed -n 's/.* host=//p')
+echo "Host header: $host"
+if [ "$a1" -gt "$a0" ] && [ "$b1" = "$b0" ] && [ "$host" = "fake-a:40772" ]; then result T32 PASS; else result T32 FAIL; fi
 
 section "T33 BonDriver_LinuxMirakc_VM_T.so reaches fake-b (each copy reads its own ini)"
 bon "$C31" 5 -d BonDriver_LinuxMirakc_VM_T.so > "$TMP/t33" 2>&1
