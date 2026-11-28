@@ -74,7 +74,7 @@ _SPLIT_TUNERS = [
     _tuner(4, ["BS", "CS"]),
 ]
 
-# Tuner layouts. "expected" is the classification of docs/v2/design.md 7.2
+# Tuner layouts. "expected" is the classification used by backends.classify
 # (M: GR and BS/CS, T: GR only, S: BS/CS only; others are not counted).
 SCENARIOS = {
     # tuners that receive both terrestrial and satellite only

@@ -1,43 +1,35 @@
 # docker-mirakc-edcb
 
-Linux 版 EDCB (EpgTimerSrv / EpgDataCap_Bon) を BonDriver_LinuxMirakc 経由で mirakc / Mirakurun につなぐ Docker Compose 構成。
+Linux 版 EDCB（EpgTimerSrv / EpgDataCap_Bon）を `BonDriver_LinuxMirakc` 経由で mirakc / Mirakurun へ接続する Docker Compose 構成です。
 
-## 構成
+## リポジトリ構成
 
-- `compose.yml` — 全員共通の定義。利用者ごとの差分は `compose.override.yml`、`edcb.env`、`.env`(どれも git 管理外)
-- `edcb/Dockerfile` — 上流のバージョンは `ARG` の既定値が唯一の定義場所。パッチは `edcb/patches/{edcb,bondriver}/`
-- `edcb/rootfs/` — entrypoint と、起動時の設定処理(`usr/local/lib/edcb-provision/`、Python 標準ライブラリのみ)、`edcbctl`
-- `edcb/tests/` — pytest と偽の Mirakurun / EpgDataCap_Bon
-- `edcb/hwaccel/intel/` — ハードウェアエンコードの拡張の見本
-- `mirakc/` — mirakc イメージ(版とダイジェストで固定)と、pcscd を切り替える entrypoint
-- 利用者向けの文書: `Readme.md`、`Setup.md`、`docs/migration-v1-to-v2.md`
-
-## 設計資料
-
-`docs/v2/` に、v2 で作り直したときの方針と調査結果がある。挙動を変える前に読むこと。
-
-- `docs/v2/decisions.md` — ユーザと合意済みの方針(勝手に変えない。変える必要が出たら、実装を進めずユーザに確認する)
-- `docs/v2/facts.md` — 上流のソースで確かめた事実(上流は変わるので、使う前に確かめ直す。誤りを見つけたら直す)
-- `docs/v2/design.md` — 仕様(環境変数、ファイル配置、起動時の処理)。挙動を変えたら合わせて直す
-- `docs/v2/phases/` — 各フェーズの作業記録
+- `compose.yml` — 全員共通の定義。環境固有の設定は `compose.override.yml`、`edcb.env`、`.env`（いずれも git 管理外）に記載
+- `edcb/Dockerfile` — 上流バージョンは `ARG` のデフォルト値が唯一の定義場所。独自パッチは `edcb/patches/{edcb,bondriver}/`
+- `edcb/rootfs/` — entrypoint、起動時プロビジョニング処理（`usr/local/lib/edcb-provision/`、Python 標準ライブラリのみ）、`edcbctl`
+- `edcb/tests/` — pytest による単体テストとモック（Mirakurun / EpgDataCap_Bon）
+- `edcb/hwaccel/intel/` — Intel GPU ハードウェアエンコード用の拡張 Dockerfile サンプル
+- `mirakc/` — mirakc イメージ（バージョンとダイジェストで固定）と pcscd を切り替える entrypoint
+- 利用者向けドキュメント: `Readme.md`、`Setup.md`、`docs/configuration.md`、`docs/guides.md`、`docs/migration-v1-to-v2.md`
+- 開発・保守向けメモ: `docs/upstream-notes.md`（外部ソフトウェアの仕様・制約と設計背景。挙動を変更する前に確認すること）
 
 ## 絶対に守ること
 
-- **`edcb/ini/`、`mirakc/config.yml`、`compose.override.yml`、`edcb.env`、`.env` は利用者の実データ。読むのはよいが、書き換え・削除・移動をしない。** テストは一時ディレクトリで行う。
-- **稼働中のコンテナを止めない。** `docker compose up/down/restart` をリポジトリ直下でそのまま実行しない(録画が中断する)。検証は別のディレクトリ、別のプロジェクト名(`-p edcbtest` など)、別のポートで行う。
-- 上の 2 つは既定の扱い。ユーザから「壊してよい」「止めてよい」と明示的に伝えられている場合は、その範囲で実データや直下の構成を使ってよい。その場合も、Docker のコマンドはこのリポジトリが作ったものだけを対象にする(ホスト全体に効くコマンドを使わない)。
-- **実行していない検証を「通った」と報告しない。** Docker を実行できない環境では、実行するコマンドをまとめてユーザに依頼し、出力を見てから結果を書く。
-- **push、PR 作成、タグ作成、GHCR への公開、GitHub 上のリポジトリ作成は、ユーザの明示的な指示があるときだけ行う。**
+- **`edcb/ini/`、`mirakc/config.yml`、`compose.override.yml`、`edcb.env`、`.env` は利用者の実データです。読み取りは構いませんが、書き換え・削除・移動は行わないでください。** テストは必ず一時ディレクトリで実施すること。
+- **稼働中のコンテナを停止しないでください。** リポジトリ直下で `docker compose up/down/restart` をそのまま実行しないこと（録画が中断します）。検証は別ディレクトリ・別プロジェクト名（`-p edcbtest` 等）・別ポートで行うこと。
+- 上記 2 点はデフォルトの制約です。ユーザーから「壊してよい」「止めてよい」と明示的に許可されている場合のみ、その範囲で実データや直下の構成を使用して構いません。その場合も、Docker コマンドはこのリポジトリが作成したリソースのみを対象とし、ホスト全体に影響するコマンド（`docker system prune` 等）は使用しないでください。
+- **実行していない検証を「通った」と報告しないでください。** Docker を実行できない環境では、実行すべきコマンドをまとめてユーザーへ依頼し、出力を確認してから結果を記載すること。
+- **push、PR 作成、タグ作成、GHCR への公開、GitHub 上のリポジトリ作成は、ユーザーの明示的な指示があるときだけ行ってください。**
 
 ## 検証
 
-- コミットの前に `scripts/check.sh` を通す(Docker デーモン不要。pytest、shellcheck、actionlint、compose、文書のリンク、環境固有の情報の混入チェック)。
-- Docker が要る確認は `tests/integration/run.sh`(root で実行。使い方は `tests/integration/README.md`)。新しい確認はスクラッチに置かず、ここに足す。entrypoint、起動時の設定処理、Dockerfile、compose、文書の手順を変えたら、全項目を実行する。
-- コミットするファイルに、特定の環境の情報(ホームディレクトリのパス、ホスト名、プロジェクト名、LAN のアドレス)を書かない。`scripts/git-hooks/` のフックが止める(`git config core.hooksPath scripts/git-hooks`)。
-- 文書に書く環境変数、コマンド、ファイル名、出力の例は、実装と突き合わせる。
+- コミット前に `scripts/check.sh` を通すこと（Docker デーモン不要: pytest、shellcheck、actionlint、compose、ドキュメントリンク検査、環境固有情報の混入チェック）。
+- Docker が必要な検証は `tests/integration/run.sh`（root で実行。詳細は `tests/integration/README.md`）。新しい結合テストは一時スクリプトに置かずここへ追加すること。entrypoint・プロビジョニング・Dockerfile・compose・ドキュメント手順を変更したら全項目を実行すること。
+- コミット対象ファイルに環境固有の情報（ホームディレクトリパス、ホスト名、プロジェクト名、LAN の実アドレスなど）を書かないこと。`scripts/git-hooks/` のフックで検知できる（`git config core.hooksPath scripts/git-hooks`）。
+- ドキュメントに記載する環境変数・コマンド・ファイル名・出力例は、実装と突き合わせて一致を確認すること。
 
 ## 慣例
 
-- ドキュメント(README、Setup、docs/)は日本語。Dockerfile やスクリプト内のコメントは英語。
-- コミットメッセージは英語で `feat:` / `fix:` / `docs:` / `ci:` / `refactor:` / `test:` の接頭辞を付ける。
-- 上流のソースを調べるときは、リポジトリの外(スクラッチ用の一時ディレクトリ)に clone する。
+- ドキュメント（`Readme.md`、`Setup.md`、`docs/`）および利用者が触れる設定ファイル・サンプル（`compose.yml`、`compose.override-sample.yml`、`edcb.env-sample`、`mirakc/config-sample.yml`）のコメントは日本語。Dockerfile やスクリプト・Python コード内のコメントは英語。
+- コミットメッセージは英語で `feat:` / `fix:` / `docs:` / `ci:` / `refactor:` / `test:` のプレフィックスを付ける。
+- 上流ソースコードを調査する場合は、リポジトリ外の一時ディレクトリへ clone する。

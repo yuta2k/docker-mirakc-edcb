@@ -1,3 +1,7 @@
+# mirakc の設定サンプルです。
+# `mirakc/config.yml` にコピーし、環境に合わせてチャンネルとチューナーを編集してください（git 管理外）。
+# ISDBScanner（https://github.com/tsukumijima/ISDBScanner）で自動生成することもできます。
+
 epg:
   cache-dir: /var/lib/mirakc/epg
 
@@ -6,13 +10,15 @@ server:
     - http: '0.0.0.0:40772'
 
 channels:
-  # Add channels of interest.
+  # 受信するチャンネルを定義してください。
+  # ※ 並び順を変更すると EDCB 側のチャンネル番号がずれるため、変更後は `edcbctl chscan` を実行してください。
   - name: NHK
     type: GR
     channel: '27'
 
 tuners:
-  # Add tuners available on a local machine.
+  # 利用するチューナーを定義してください。
+  # ※ 地上波専用・衛星専用のチューナーがある場合は、両対応チューナーより先に記載してください。
   - name: Tuner0
     types: [GR]
     command: >-

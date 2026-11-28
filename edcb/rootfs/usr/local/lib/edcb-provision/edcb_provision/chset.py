@@ -75,7 +75,7 @@ def spaces(channels):
 
     BonDriver_LinuxMirakc (InitChannel) starts a new space whenever the type
     differs from the previous channel of /api/channels, so GR, BS, GR gives
-    three spaces (facts.md F4).
+    three spaces.
     """
     result = []
     previous = None
@@ -113,7 +113,7 @@ def scanned_positions(data):
 
 
 def channels_hash(channels):
-    """Hash of the type and channel order of /api/channels (design.md 8.1)."""
+    """Hash of the type and channel order of /api/channels."""
     data = json.dumps([[c["type"], c["channel"]] for c in channels], separators=(",", ":"))
     return hashlib.sha256(data.encode()).hexdigest()
 
@@ -126,7 +126,7 @@ def count_rows(data):
 
 
 def split(scan, space_types):
-    """Split a scanned ChSet4 by kind (design.md 8.3).
+    """Split a scanned ChSet4 by kind.
 
     scan: the ChSet4 written by the channel scan (bytes).
     space_types: the result of spaces() for /api/channels at scan time.

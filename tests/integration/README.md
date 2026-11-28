@@ -1,69 +1,69 @@
-# 結合テスト(Docker)
+# 結合テスト（Docker）
 
-イメージを実際にビルドしてコンテナを起動し、起動時のプロビジョニングや権限の切り替え、ヘルスチェックなどを確かめる。各フェーズで追加した確認を、後のフェーズの回帰確認として繰り返し使う。
+イメージを実際にビルドしてコンテナを起動し、起動時のプロビジョニング、権限切り替え、ヘルスチェック、ドキュメント手順などを検証する結合テストスイートです。各機能追加時に作成したテストを回帰テストとして繰り返し実行します。
 
-## 実行
+## 実行方法
 
-root で実行する(後片付けで、別の UID が所有するファイルを消すため)。
+別 UID が所有する一時ファイルを後片付けで削除するため、root 権限で実行します。
 
 ```sh
 sudo tests/integration/run.sh
 ```
 
-結果は `RESULT <id>: PASS|FAIL|SKIP <詳細>` の行と、最後の `SUMMARY: pass=N fail=N skip=N` で示す。FAIL が 1 つでもあれば終了コードは 1、無ければ 0。root でない、必要なコマンドが無い、などで始められないときは 2。
+各テストの結果は `RESULT <id>: PASS|FAIL|SKIP <詳細>`、全体の集計は末尾の `SUMMARY: pass=N fail=N skip=N` で出力されます。`FAIL` が 1 件以上ある場合の終了コードは `1`、すべて成功なら `0`、前提条件不足（非 root や必要コマンド不足など）で開始できない場合は `2` です。
 
-出力は標準出力とログファイルの両方に出る。ログの所有者は、終了時に `sudo` を実行した利用者(`SUDO_UID:SUDO_GID`)に戻す。`sudo` を使わずに root で実行した場合は、リポジトリのディレクトリの所有者にする。
+出力は標準出力とログファイルの両方に保存されます。ログファイルの所有者は終了時に `sudo` 実行元ユーザー（`SUDO_UID:SUDO_GID`）へ戻されます（`sudo` なしの root 実行時はリポジトリディレクトリの所有者に合わせます）。
 
-GitHub Actions では、先にイメージをビルドしてから次のように実行する。
+GitHub Actions など、事前にビルド済みのイメージを使う場合は次のように実行します。
 
 ```sh
 sudo EDCBTEST_IMAGE=edcb:ci EDCBTEST_SKIP_BUILD=1 tests/integration/run.sh
 ```
 
-## 環境変数(すべて省略可)
+## 環境変数（すべて省略可能）
 
-| 変数 | 既定値 | 内容 |
+| 変数名 | デフォルト値 | 内容 |
 |---|---|---|
-| `EDCBTEST_IMAGE` | `edcb:integration-test` | ビルドしてテストするイメージのタグ |
-| `EDCBTEST_SKIP_BUILD` | (なし) | `1` ならビルドしない。T0 と T0b は SKIP。イメージが無ければ始めずに終了する |
-| `EDCBTEST_PREFIX` | `edcbtest` | コンテナ名の接頭辞 |
-| `EDCBTEST_PORT_BASE` | `15510` | ホスト側のポート。この番号から 3 つ(`+0`〜`+2`)を `127.0.0.1` に公開する |
-| `EDCBTEST_LOG` | `tests/integration/logs/run-<日時>.log` | ログファイル |
-| `EDCBTEST_MIRAKC_IMAGE` | `mirakc:integration-test` | フェーズ 5 でビルドしてテストする mirakc のイメージのタグ。`EDCBTEST_SKIP_BUILD=1` でも、無ければビルドする |
-| `EDCBTEST_QSVENCC_VERSION` | (GitHub の最新リリース) | T57 で入れる QSVEncC の版 |
-| `EDCBTEST_REAL_INI` | `edcb/ini`(`*.ini` があれば) | T3 と T46 で使う実際の ini のディレクトリ。一時ディレクトリへコピーするだけで、元のファイルは変えない。無ければ T3 は SKIP、T46 は合成したデータを使う |
+| `EDCBTEST_IMAGE` | `edcb:integration-test` | ビルドおよびテスト対象とする EDCB イメージのタグ |
+| `EDCBTEST_SKIP_BUILD` | （なし） | `1` を指定するとビルドをスキップ（T0・T0b は SKIP）。対象イメージが無い場合は終了 |
+| `EDCBTEST_PREFIX` | `edcbtest` | テスト用コンテナ・ネットワーク名のプレフィックス |
+| `EDCBTEST_PORT_BASE` | `15510` | ホスト側のテスト用ポート基準値。この番号から 3 つ（`+0`〜`+2`）を `127.0.0.1` に公開 |
+| `EDCBTEST_LOG` | `tests/integration/logs/run-<日時>.log` | ログの出力先ファイル |
+| `EDCBTEST_MIRAKC_IMAGE` | `mirakc:integration-test` | mirakc テスト用イメージのタグ（`EDCBTEST_SKIP_BUILD=1` でも未存在時はビルド） |
+| `EDCBTEST_QSVENCC_VERSION` | （GitHub の最新リリース） | T57 でインストールする QSVEncC のバージョン |
+| `EDCBTEST_REAL_INI` | `edcb/ini`（`*.ini` が存在する場合） | T3・T46・T61 で利用する実データの ini ディレクトリ（一時ディレクトリへコピーして使用し、元ファイルは変更しない）。未存在時は T3 を SKIP、T46・T61 は合成データを使用 |
 
-## ホストで触るもの
+## ホスト上で操作するリソース
 
-- このスクリプトが作った `${EDCBTEST_PREFIX}-*` という名前のコンテナ(終了時に消す)
-- このスクリプトが作ったネットワーク `${EDCBTEST_PREFIX}-net`(フェーズ 3 の偽サーバ用。終了時に消す)
-- イメージのタグ `$EDCBTEST_IMAGE` と、ビルドが失敗することを確かめる `$EDCBTEST_IMAGE-shouldfail`、ハードウェアエンコードの見本の `$EDCBTEST_IMAGE-hwaccel` と `$EDCBTEST_IMAGE-hwaccel-qsvencc`、mirakc の `$EDCBTEST_MIRAKC_IMAGE`
-- フェーズ 6 の Compose のプロジェクト `${EDCBTEST_PREFIX}-p6setup` と `${EDCBTEST_PREFIX}-p6migrate`(コンテナ、ネットワーク、ボリューム)と、v1 を模したコンテナ `${EDCBTEST_PREFIX}-v1-edcb` / `${EDCBTEST_PREFIX}-v1-mirakc`、ボリューム `${EDCBTEST_PREFIX}-v1_mirakc_epg`(終了時に消す)
-- `mktemp -d` で作る一時ディレクトリ(終了時に消す)
-- `127.0.0.1` のポート `EDCBTEST_PORT_BASE` から 3 つ
+- このスクリプトが作成する `${EDCBTEST_PREFIX}-*` コンテナ（終了時に削除）
+- テスト用ネットワーク `${EDCBTEST_PREFIX}-net`（終了時に削除）
+- イメージタグ `$EDCBTEST_IMAGE`、ビルド失敗テスト用 `$EDCBTEST_IMAGE-shouldfail`、ハードウェアエンコード検証用 `$EDCBTEST_IMAGE-hwaccel` / `$EDCBTEST_IMAGE-hwaccel-qsvencc`、mirakc 用 `$EDCBTEST_MIRAKC_IMAGE`
+- Compose テスト用プロジェクト `${EDCBTEST_PREFIX}-p6setup` / `${EDCBTEST_PREFIX}-p6migrate`（コンテナ・ネットワーク・ボリューム）、v1 再現用コンテナ `${EDCBTEST_PREFIX}-v1-edcb` / `${EDCBTEST_PREFIX}-v1-mirakc` およびボリューム `${EDCBTEST_PREFIX}-v1_mirakc_epg`（終了時に削除）
+- `mktemp -d` で作成する一時ディレクトリ（終了時に削除）
+- `127.0.0.1` のポート `EDCBTEST_PORT_BASE` から 3 ポート
 - ログファイル
 
-Compose のプロジェクトは、フェーズ 6 の上記のものだけを使う(一時ディレクトリの中で、`${EDCBTEST_PREFIX}-` で始まる名前)。稼働中のコンテナや `edcb/ini/`、`mirakc/config.yml`、`compose.yml` には触らない。`prune` のようなホスト全体に効くコマンドも使わない。
+稼働中のコンテナや `edcb/ini/`、`mirakc/config.yml`、`compose.yml` には一切触れません。`docker system prune` のようにホスト全体へ影響するコマンドも使用しません。
 
-`${EDCBTEST_PREFIX}-*` のコンテナ、ネットワーク、ボリュームが既にあると、消さずに終了する(前回の実行が残ったものなら手で消すか、`EDCBTEST_PREFIX` を変える)。
+`${EDCBTEST_PREFIX}-*` に該当するコンテナ・ネットワーク・ボリュームが既に残っている場合は、誤削除を防ぐため何も消さずに終了します（前回実行の残留物であれば手動削除するか、`EDCBTEST_PREFIX` を変更してください）。
 
-ホストに `/dev/dri/renderD*` が無いときは、T6 のうち render グループの確認だけを飛ばす(`--group-add` の確認は行う)。
+ホストに `/dev/dri/renderD*` が存在しない環境では、T6 のうち render グループの検証のみスキップされます（`--group-add` の検証は実行します）。
 
-## ファイル
+## ファイル構成
 
-- `run.sh` — 入口。設定と前提の確認、後片付け、集計
-- `lib.sh` — 共通の関数(`result`、`section`、`run`、`wait_log`、`wait_health` など)
-- `phase2.sh` — フェーズ 2 の確認(T0〜T15)。内容は `docs/v2/phases/2-provision.md` の「検証結果」
-- `phase3.sh` — フェーズ 3 の確認(T30〜T39)。偽の Mirakurun(`edcb/tests/fake_mirakurun.py`)を、テストするイメージの python3 でテスト用ネットワークに立て、ホスト名でつなぐ。T35 は到達できない接続先として `192.0.2.1`(文書用のアドレス)を使う
-- `phase4.sh` — フェーズ 4 の確認(T40〜T49)。`phase3.sh` のネットワークと `fake` を使う。偽の Mirakurun は空のパケットしか送らず、本物の `EpgDataCap_Bon` ではサービスが見つからないので、スキャンは偽の `EpgDataCap_Bon`(`edcb/tests/fake_epgdatacap.py`。環境変数 `EDCB_PROVISION_EPGDATACAP` で差し替える)で行う。T47 だけ本物の `EpgDataCap_Bon` で、全チャンネルを選局すること、何も見つからないときにファイルを変えないことを確かめる。T46 は `EDCBTEST_REAL_INI` の `Setting/` に ChSet4 と ChSet5 があれば、それを一時ディレクトリにコピーして使う(無ければ合成したデータ)
-- `phase5.sh` — フェーズ 5 の確認(T50〜T58)。mirakc のイメージをビルドし、`mirakc/config-sample.yml` で起動して、内蔵の pcscd の起動・停止の切り替え(ダミーのソケットをマウント、`DISABLE_PCSCD=1`)、`docker stop` の速さ、`docker restart` 後の再起動を確かめる(チューナーとカードリーダーは要らない)。T56 は mirakc を無効にした `compose.override.yml` で `docker compose config` を確かめる。T57 はハードウェアエンコードの見本を、テストするイメージの上にビルドする(amd64 のみ。GPU は要らない。GitHub の API で QSVEncC の最新版を調べる)。T58 は `phase3.sh` のネットワークと `fake`、`phase4.sh` の `FAKESCAN` を使い、接続先を外したときの起動時の警告と `edcbctl prune` を確かめる
-- `phase6.sh` — フェーズ 6 の確認(T60、T61)。`Setup.md` の手順(T60)と `docs/migration-v1-to-v2.md` の手順(T61)を、文書の順に Compose で実行する。リポジトリで管理しているファイルを作業ツリーから一時ディレクトリへコピーして使う(コミットしていない変更も確かめる)。イメージは Compose でビルドせず、T0 と T50 のイメージを `compose.test.yml`(`.env` の `COMPOSE_FILE` で重ねる)で指定する。T61 は、v1 と v2 の 2 つのコミットを持つ一時的な git リポジトリで `git pull` の動き(未追跡の `compose.yml` で止まること)を確かめ、v1 のコンテナは `sleep` で代用する。`docker compose` か `git` が無ければ SKIP
-- `fixtures/` — 確認で使うファイル。`v1-compose-sample.yml` は v1.0.4 の `compose-sample.yml`(T61 で v1 の構成を作る元)
+- `run.sh` — エントリポイント。設定・前提チェック、後片付け、集計
+- `lib.sh` — 共通ヘルパー関数（`result`、`section`、`run`、`wait_log`、`wait_health` など）
+- `phase2.sh` — プロビジョニング基盤・実行ユーザー・WebUI・ヘルスチェックの検証（T0〜T15）
+- `phase3.sh` — 複数バックエンド・BonDriver パッチ・チューナー数設定の検証（T30〜T39）。テスト用イメージの python3 でモック Mirakurun（`edcb/tests/fake_mirakurun.py`）をテスト用ネットワークに起動し、ホスト名接続を検証する（到達不能テスト T35 には文書用 IP `192.0.2.1` を使用）
+- `phase4.sh` — チャンネルスキャン・種別分割・`edcbctl` の検証（T40〜T49）。`phase3.sh` のネットワークと `fake` を使用する。モック Mirakurun は空パケットしか返さず本物の `EpgDataCap_Bon` ではサービスが見つからないため、スキャンはモックの `EpgDataCap_Bon`（`edcb/tests/fake_epgdatacap.py`、環境変数 `EDCB_PROVISION_EPGDATACAP` で差し替え）で行う。T47 のみ本物の `EpgDataCap_Bon` を実行し、全チャンネルを選局すること・何も見つからない場合にファイルを変更しないことを検証する。T46 は `EDCBTEST_REAL_INI` の `Setting/` に ChSet4 と ChSet5 があれば一時ディレクトリへコピーして使用する（無ければ合成データを使用）
+- `phase5.sh` — mirakc コンテナと周辺機能の検証（T50〜T58）。mirakc イメージをビルドして `mirakc/config-sample.yml` で起動し、内蔵 `pcscd` の起動・停止切り替え（ダミーソケットのマウント、`DISABLE_PCSCD=1`）、`docker stop` の所要時間、`docker restart` 後の再起動を検証する（チューナー・カードリーダー不要）。T56 は mirakc を無効化した `compose.override.yml` で `docker compose config` を検証する。T57 は Intel ハードウェアエンコード用 Dockerfile をテスト用イメージの上にビルドする（amd64 のみ・GPU 不要。GitHub API で QSVEncC の最新版を取得）。T58 は `phase3.sh` のネットワークと `fake`、`phase4.sh` の `FAKESCAN` を使い、接続先を外したときの起動時警告と `edcbctl prune` を検証する
+- `phase6.sh` — ドキュメント手順の通貫検証（T60・T61）。T60 は `Setup.md` の導入手順から、`docs/configuration.md`（初回自動設定・`provision --diff`）、`Readme.md`（`edcbctl status`）、`docs/guides.md`（HTTPS 有効化）までを Compose で順に実行する。T61 は `docs/migration-v1-to-v2.md` の v1→v2 移行手順を実行する。いずれも作業ツリーの追跡ファイルを一時ディレクトリへコピーして使うため、未コミットの変更も検証対象になる。イメージは Compose でビルドせず、T0 と T50 でビルドしたイメージを `compose.test.yml`（`.env` の `COMPOSE_FILE` で重ねる）で指定する。T61 は v1 と v2 の 2 コミットを持つ一時的な git リポジトリを作成して `git pull` の挙動（未追跡の `compose.yml` で停止すること）を検証し、v1 コンテナは `sleep` で代用する（`docker compose` または `git` が無ければ SKIP）
+- `fixtures/` — テスト用フィクスチャ（`v1-compose-sample.yml` は v1.0.4 の `compose-sample.yml` で、T61 の v1 構成作成元）
 
-## 確認を足す
+## テストを追加する際のルール
 
-- 新しいフェーズは `phaseN.sh` を作る。`run.sh` が `phase*.sh` をすべて番号順に読み込む。
-- 偽の Mirakurun が要る確認は、`phase3.sh` の `fake` を使う(`fake <コンテナ名> <ホスト名> <シナリオ>`)。シナリオは `edcb/tests/fake_mirakurun.py` の `SCENARIOS`。
-- コンテナ名は `cname <番号>` で作り、`run <名前> <ディレクトリ> [docker run のオプション...]` で起動する(後片付けの対象に入る)。`docker run` を直接使うときは、先に `track <名前>` を呼ぶ。
-- データは `$TMP` の下に作る。ホストのポートは `$PORT_HTTP` などの変数を使い、番号を書かない。足りなければ `run.sh` に変数を足す。
-- 結果は `result <id> "PASS ..."` / `"FAIL ..."` / `"SKIP 理由"` で出す。ホストに無い機能に依存する確認は、FAIL ではなく SKIP にする。
+- 新規ファイルは `phaseN.sh` として作成してください（`run.sh` が番号順に自動読み込みします）。
+- モック Mirakurun が必要な場合は `phase3.sh` の `fake <コンテナ名> <ホスト名> <シナリオ>` を使用してください（シナリオは `edcb/tests/fake_mirakurun.py` の `SCENARIOS` に定義）。
+- コンテナ名は `cname <番号>` で生成し、`run <名前> <ディレクトリ> [docker run オプション...]` で起動してください（自動後片付け対象になります）。`docker run` を直接呼ぶ場合は先に `track <名前>` を呼び出してください。
+- テストデータは `$TMP` 配下に作成し、ポートは `$PORT_HTTP` などの変数を使ってください（ハードコード禁止）。
+- 結果は `result <id> "PASS ..."` / `"FAIL ..."` / `"SKIP 理由"` で出力してください。ホスト環境に無い機能に依存するテストは `FAIL` ではなく `SKIP` にしてください。

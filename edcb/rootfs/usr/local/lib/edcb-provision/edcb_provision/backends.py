@@ -1,8 +1,7 @@
 """Backends (mirakc / Mirakurun), their BonDrivers and tuner counts.
 
-See docs/v2/design.md 3.2 (variables), 5.1 step 2 (fetching), 7 (BonDrivers
-and tuners). A backend that cannot be reached never stops the start-up
-(decisions.md E1): the last fetched information is used, or no tuners.
+A backend that cannot be reached never stops the start-up: the last fetched
+information is used, or no tuners when no cache is available.
 """
 
 import http.client
@@ -62,7 +61,7 @@ class Backend:
     source: str = ""  # where the URL came from, for messages
 
     def bondriver(self, kind):
-        """File name of the BonDriver of a kind (design.md 7.1)."""
+        """File name of the BonDriver of a kind."""
         parts = [BONDRIVER_BASE]
         if self.name != DEFAULT_NAME:
             parts.append(self.name)
@@ -371,7 +370,7 @@ def resolve(root, backends, live, owner, *, dry_run=False, log, warn):
 
 
 def classify(tuners):
-    """Count tuners per kind (design.md 7.2). Return (counts, names not counted)."""
+    """Count tuners per kind (M: GR+sat, T: GR only, S: sat only). Return (counts, names not counted)."""
     counts = dict.fromkeys(KINDS, 0)
     others = []
     for t in tuners:
@@ -400,7 +399,7 @@ def tuner_counts(backend, info):
 
 
 def tuner_entries(root, backends, infos, *, warn):
-    """Entries for the [BonDriver_*.so] sections of EpgTimerSrv.ini (design.md 7.3).
+    """Entries for the [BonDriver_*.so] sections of EpgTimerSrv.ini.
 
     A section that does not exist gets Count, GetEpg, EPGCount and Priority.
     An existing one is left alone; with TUNERS=auto, a different Count is
@@ -489,7 +488,7 @@ def view_bondrivers(srv):
     return [x.strip() for x in names if x]
 
 
-# ----- BonDriver files (design.md 7.1) -----
+# ----- BonDriver files -----
 
 MANIFEST = ".edcb-provision.json"
 
@@ -606,7 +605,7 @@ def describe(backend, info):
 
 
 def chset4_rel(bondriver):
-    """ChSet4 that makes EDCB see a BonDriver (facts.md F3)."""
+    """ChSet4 path that makes EDCB recognize a BonDriver (EpgTimerSrvSetting.cpp EnumBonFileName)."""
     return os.path.join("Setting", f"{bondriver[:-3]}(LinuxMirakc).ChSet4.txt")
 
 
@@ -633,7 +632,7 @@ def report(env, root, *, out, fetch=None, total_timeout=10):
     ch = channels.Channels(root, st, None, None, dry_run=True, log=None, warn=None)
 
     def channel_state(b, info):
-        """The scan of a backend and whether the backend still matches it (design.md 8.4)."""
+        """The scan of a backend and whether the backend still matches it."""
         record = ch.records.get(b.name)
         if channels.user_files(root, st, b):
             return "ChSet4 files placed by the user (not managed; edcbctl chscan --force hands them over)"
