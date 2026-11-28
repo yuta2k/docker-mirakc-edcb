@@ -36,6 +36,26 @@ else
   fi
 fi
 
+section "T0c licence texts of the bundled sources in /usr/local/share/doc"
+# <file in /usr/local/share/doc>:<text it must contain>
+docker run --rm --entrypoint sh "$IMG" -c '
+  for f in EDCB/LICENSE-Civetweb.md:Copyright \
+    "EDCB_Material_WebUI/LICENSE:MIT License" EDCB_Material_WebUI/LICENSES/hls.js/LICENSE:Copyright \
+    "BonDriver_LinuxMirakc/LICENSE:MIT License" picojson/LICENSE:Copyright \
+    "lua/LICENSE:Permission is hereby granted" "lua-zlib/README:Permission is hereby granted"; do
+    path=/usr/local/share/doc/${f%%:*}
+    if grep -q "${f#*:}" "$path" 2>/dev/null; then echo "ok   $path"; else echo "MISSING $path (${f#*:})"; fi
+  done
+  head -1 /usr/local/share/doc/lua/LICENSE
+  grep -c "#define" /usr/local/share/doc/lua/LICENSE || true' > "$TMP/t0c" 2>&1
+cat "$TMP/t0c"
+# the Lua notice is cut out of lua.h: it must start at the copyright line and hold no code
+if ! grep -q MISSING "$TMP/t0c" && grep -qx '\* Copyright (C) .*Lua\.org.*' "$TMP/t0c" && [ "$(tail -n 1 "$TMP/t0c")" = 0 ]; then
+  result T0c PASS
+else
+  result T0c FAIL
+fi
+
 # ---------------------------------------------------------------- T1 empty dir
 section "T1 empty /var/local/edcb (mirakc not resolvable)"
 D1=$TMP/d1; mkdir "$D1"

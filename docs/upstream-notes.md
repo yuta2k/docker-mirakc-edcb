@@ -54,4 +54,5 @@
 - **設定の 3 層分離**: 環境変数（構成と一致が必要な設定）＞上書き用 ini（固定したい設定）＞WebUI / EpgTimerNW（日常の運用設定）の 3 層に分け、プロビジョニングは「明示されたキー」と「未定義キーの既定値」以外は触りません。
 - **再配布・イメージ公開時の注意**:
   - `xtne6f/EDCB` には `LICENSE-Civetweb.md` 以外の再配布条件の明記が見当たりません。`BonDriver_LinuxMirakc` と `EMWUI` は MIT です。
+  - 同梱ソースのライセンス文（Civetweb、EMWUI とその同梱ライブラリ、BonDriver_LinuxMirakc、picojson、Lua、lua-zlib）は、イメージの `/usr/local/share/doc/<名前>/` に収録しています。Lua は単独のライセンスファイルがないため、`lua.h` 末尾のコメントを切り出しています。Legacy WebUI の同梱ライブラリのライセンス文は、`HttpPublic/legacy/` 内にあります。
   - `mirakc` コンテナは `libaribb25` を同梱するため、ビルド済みイメージの公開対象外（ローカルビルド前提）としています。
