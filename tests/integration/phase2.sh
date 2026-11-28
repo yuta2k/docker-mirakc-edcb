@@ -125,7 +125,7 @@ docker stop -t 120 "$C1" >/dev/null
 end=$(date +%s%N)
 echo "docker stop took $(( (end - start) / 1000000 )) ms, exit code $(docker inspect -f '{{.State.ExitCode}}' "$C1")"
 docker logs "$C1" 2>&1 | tail -8
-tail -3 "$D1/EpgTimerSrvDebugLog.txt"
+tail -3 "$D1/EpgTimerSrvDebug.log"
 code=$(docker inspect -f '{{.State.ExitCode}}' "$C1")
 if docker logs "$C1" 2>&1 | tail -3 | grep -q "entrypoint: stopped" && [ "$code" = 0 ]; then
   result T10 PASS; else result T10 FAIL; fi
@@ -241,7 +241,7 @@ find "$D7" -maxdepth 1 -printf '%U:%G %m %P\n'
 ok=1
 if srv_status "$C7" | grep -qE '^Uid:\s+1234\s' && srv_status "$C7" | grep -qE '^Gid:\s+1234\s'; then :; else ok=0; fi
 if [ -s "$TMP/notowned" ]; then echo "not owned by 1234:"; cat "$TMP/notowned"; ok=0; fi
-ls -ln "$D7/EpgTimerSrvDebugLog.txt" || ok=0
+ls -ln "$D7/EpgTimerSrvDebug.log" || ok=0
 if [ $ok = 1 ]; then result T7 PASS; else result T7 FAIL; fi
 docker rm -f "$C7" >/dev/null
 

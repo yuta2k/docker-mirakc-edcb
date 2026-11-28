@@ -206,4 +206,4 @@ docker compose exec edcb EpgDataCap_Bon -h
 docker compose exec edcb EpgDataCap_Bon -d BonDriver_LinuxMirakc.so -nid 4 -tsid 16528 -sid 211
 ```
 
-EDCB のデバッグログは `docker compose logs edcb` に `[EpgTimerSrv]` プレフィックス付きで出力されます。ログファイル本体は `edcb/ini/EpgTimerSrvDebugLog.txt` などに保存されています。
+EDCB のデバッグログは `docker compose logs edcb` に `[EpgTimerSrv]` プレフィックス付きで出力されます。ログファイル本体は `edcb/ini/EpgTimerSrvDebug.log`、`edcb/ini/EpgDataCap_Bon_Debug-<番号>.log` に保存されています。

@@ -3,8 +3,8 @@ ARG ARCH=
 # Upstream sources. These defaults are the only place where the versions are pinned.
 # Each *_COMMIT must be a full SHA-1; the build fails if the fetched source is not at that commit.
 ARG EDCB_REPO=https://github.com/xtne6f/EDCB.git
-ARG EDCB_REF=work-plus-s-260904
-ARG EDCB_COMMIT=ebf50c730ccf8c1732e0bd8a4e2a3417a94d9b2b
+ARG EDCB_REF=work-plus-s-261128
+ARG EDCB_COMMIT=087dc45f7cfd150dbc67dfc06535effe84e21b3a
 ARG BON_DRIVER_REPO=https://github.com/matching/BonDriver_LinuxMirakc.git
 ARG BON_DRIVER_COMMIT=8d74b60db5112bf035e5f85f8a182d24f2480c75
 ARG EMWUI_REPO=https://github.com/EMWUI/EDCB_Material_WebUI.git
