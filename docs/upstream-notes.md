@@ -52,5 +52,5 @@
 - **コンテナ名・ボリューム名を固定しない**: 同じホストで本番・検証など複数構成を共存できるよう、`compose.yml` に `container_name` やボリュームの `name:` を書かず、Compose のプロジェクト名に委ねています。
 - **設定の 3 層分離**: 環境変数（構成と一致が必要な設定）＞上書き用 ini（固定したい設定）＞WebUI / EpgTimerNW（日常の運用設定）の 3 層に分け、プロビジョニングは「明示されたキー」と「未定義キーの既定値」以外は触りません。
 - **再配布・イメージ公開時の注意**:
-  - `xtne6f/EDCB` には `LICENSE-Civetweb.md` 以外の再配布条件の明記が見当たらず、`EMWUI` もライセンス表記がありません（`LICENSE/` は同梱ライブラリ向け）。`BonDriver_LinuxMirakc` は MIT です。
+  - `xtne6f/EDCB` には `LICENSE-Civetweb.md` 以外の再配布条件の明記が見当たりません。`BonDriver_LinuxMirakc` と `EMWUI` は MIT です。
   - `mirakc` コンテナは `libaribb25` を同梱するため、ビルド済みイメージの公開対象外（ローカルビルド前提）としています。
