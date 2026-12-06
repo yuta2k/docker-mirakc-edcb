@@ -61,10 +61,31 @@ jobs:
       - name: Smoke test
         run: .github/scripts/smoke-test.sh edcb:ci
 
+      # the latest QSVEncC release for T57 (amd64 only), looked up with the
+      # token: the test itself asks the API without one, which is often refused
+      # (403) on shared runners. A failed lookup only leaves the version empty;
+      # T57 then tries on its own and reports the failure.
+      - id: qsvencc
+        name: Find the latest QSVEncC
+        if: matrix.arch == 'amd64'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if version=$(gh api repos/rigaya/QSVEnc/releases/latest --jq .tag_name) && [ -n "$version" ]; then
+            echo "latest QSVEncC: $version"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::could not determine the latest QSVEncC release; T57 looks it up itself"
+          fi
+
       # starts containers from the built image (provisioning, permissions,
       # health check, HTTPS); root is needed to clean up files of other UIDs
       - name: Integration test
-        run: sudo EDCBTEST_IMAGE=edcb:ci EDCBTEST_SKIP_BUILD=1 tests/integration/run.sh
+        env:
+          QSVENCC_VERSION: ${{ steps.qsvencc.outputs.version }}
+        run: |
+          sudo EDCBTEST_IMAGE=edcb:ci EDCBTEST_SKIP_BUILD=1 EDCBTEST_QSVENCC_VERSION="$QSVENCC_VERSION" \
+            tests/integration/run.sh
 
   mirakc:
     runs-on: ubuntu-24.04

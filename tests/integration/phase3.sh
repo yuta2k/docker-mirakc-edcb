@@ -122,6 +122,28 @@ a2=$(naccess "$FA" "GET /api/channels "); b2=$(naccess "$FB" "GET /api/channels 
 echo "/api/channels: fake-a $a1 -> $a2, fake-b $b1 -> $b2"
 if [ "$b2" -gt "$b1" ] && [ "$a2" = "$a1" ]; then result T33 PASS; else result T33 FAIL; fi
 
+# ---------------------------------------------------------------- T37 EpgDataCap_Bon debug log on stdout
+# EpgDataCap_Bon writes EpgDataCap_Bon_Debug-<n>.log only with SaveDebugLog=1
+# in its own ini (not set by the provisioning); EDCB_LOG_STDOUT (on by default)
+# copies it to the container log as [EpgDataCap_Bon-<n>]. Catches a renamed
+# log file, as in work-plus-s-261128.
+section "T37 EpgDataCap_Bon debug log with SaveDebugLog=1 is copied to the container log"
+ok=1
+docker exec -u 1000:1000 "$C31" sed -i '/^\[SET\]$/a SaveDebugLog=1' /var/local/edcb/EpgDataCap_Bon.ini
+grep -qx 'SaveDebugLog=1' "$D31/EpgDataCap_Bon.ini" || { echo "!! could not set SaveDebugLog=1"; ok=0; }
+# only lines from this run count
+since=$(date -u +%Y-%m-%dT%H:%M:%SZ); sleep 1
+bon "$C31" 5 -d BonDriver_LinuxMirakc.so > /dev/null 2>&1
+compgen -G "$D31/EpgDataCap_Bon_Debug*" || { echo "!! no debug log file"; ok=0; }
+if wait_log "$C31" '^\[EpgDataCap_Bon-[0-9]*\] ' 10 "$since"; then
+  docker logs --since "$since" "$C31" 2>&1 | grep -m3 '^\[EpgDataCap_Bon-[0-9]*\] '
+else
+  echo "!! no [EpgDataCap_Bon-<n>] line in the container log"; ok=0
+fi
+# the following tests run EpgDataCap_Bon without the debug log, as by default
+docker exec -u 1000:1000 "$C31" sed -i '/^SaveDebugLog=1$/d' /var/local/edcb/EpgDataCap_Bon.ini
+if [ $ok = 1 ]; then result T37 PASS; else result T37 FAIL; fi
+
 # ---------------------------------------------------------------- T34 reconnect
 section "T34 reconnect after the server closes the stream, and after the server is replaced"
 ok=1
